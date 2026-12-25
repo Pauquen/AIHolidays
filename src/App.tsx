@@ -6,170 +6,171 @@ import {
   useState,
   type CSSProperties,
   type FormEvent,
-} from 'react'
-import rezePrompt from '../prompts/reze.md?raw'
-import catherinePrompt from '../prompts/catherine.md?raw'
-import cienNoviasPrompt from '../prompts/cien-novias.md?raw'
-import tayamaPrompt from '../prompts/tayama.md?raw'
+} from "react";
+import rezePrompt from "../prompts/reze.md?raw";
+import catherinePrompt from "../prompts/catherine.md?raw";
+import cienNoviasPrompt from "../prompts/cien-novias.md?raw";
+import tayamaPrompt from "../prompts/tayama.md?raw";
 
 // Pega aquí los datos de tu proyecto de Supabase.
 // Si los dejas vacíos, el mural funciona solo en tu navegador (modo prueba).
-const SUPABASE_URL: string = ''
-const SUPABASE_KEY: string = '' // la clave "publishable" o "anon", NUNCA la secreta
+const SUPABASE_URL: string = import.meta.env.VITE_SUPABASE_URL;
+const SUPABASE_KEY: string = import.meta.env.VITE_SUPABASE_KEY;
 
-	// URL del backend Gemini proxy. Por defecto apunta a localhost:8000 en desarrollo.
-	const BACKEND_URL: string =
-		((import.meta.env.VITE_BACKEND_URL as string | undefined) ?? 'http://localhost:8000').trim()
+// URL del backend Gemini proxy. Por defecto apunta a localhost:8000 en desarrollo.
+const BACKEND_URL: string = (
+  (import.meta.env.VITE_BACKEND_URL as string | undefined) ?? "http://localhost:8000"
+).trim();
 
-type Mensaje = { id?: number; nombre: string; texto: string }
-type Fiesta = { titulo: string; deseo: string }
-type Pantalla = 'inicio' | 'saludo'
-type Fondo = 'saludo' | 'mural' | 'pesebre' | 'estrella' | 'cabana' | 'trineo'
-type Firma = 'cariño' | 'aprecio'
+type Mensaje = { id?: number; nombre: string; texto: string };
+type Fiesta = { titulo: string; deseo: string };
+type Pantalla = "inicio" | "saludo";
+type Fondo = "saludo" | "mural" | "pesebre" | "estrella" | "cabana" | "trineo";
+type Firma = "cariño" | "aprecio";
 
-const FIRMANTE = 'Paulo'
+const FIRMANTE = "Paulo";
 const FRASES_NAVIDAD = [
-  'Que esta noche esté llena de paz y alegría',
-  'Que la magia de la Navidad llene tu hogar de luz',
-  'Que nunca te falten amor, salud y risas',
-  'Que Santa te traiga todo lo que más deseas',
-  'Que la ilusión de estas fiestas te acompañe siempre',
-  'Que tus días tengan abrazos, risas y buenos momentos',
-  'Que la estrella de Belén guíe siempre tu camino',
-]
+  "Que esta noche esté llena de paz y alegría",
+  "Que la magia de la Navidad llene tu hogar de luz",
+  "Que nunca te falten amor, salud y risas",
+  "Que Santa te traiga todo lo que más deseas",
+  "Que la ilusión de estas fiestas te acompañe siempre",
+  "Que tus días tengan abrazos, risas y buenos momentos",
+  "Que la estrella de Belén guíe siempre tu camino",
+];
 const FRASES_ANIO = [
-  'Que el año nuevo te traiga cosas buenas',
-  'Que el nuevo año llegue con salud, amor y logros',
-  'Que cada día del nuevo año brille con esperanza',
-  'Que cumplas todos tus propósitos y sueños',
-  'Que nunca falten risas, salud y buenas noticias',
-  'Que el nuevo año te abra nuevas puertas',
-]
+  "Que el año nuevo te traiga cosas buenas",
+  "Que el nuevo año llegue con salud, amor y logros",
+  "Que cada día del nuevo año brille con esperanza",
+  "Que cumplas todos tus propósitos y sueños",
+  "Que nunca falten risas, salud y buenas noticias",
+  "Que el nuevo año te abra nuevas puertas",
+];
 
 function frasesDe(fiesta: Fiesta) {
-  return fiesta.titulo.includes('Navidad') ? FRASES_NAVIDAD : FRASES_ANIO
+  return fiesta.titulo.includes("Navidad") ? FRASES_NAVIDAD : FRASES_ANIO;
 }
 
 function firmaAleatoria(): Firma {
-  return Math.random() < 0.5 ? 'cariño' : 'aprecio'
+  return Math.random() < 0.5 ? "cariño" : "aprecio";
 }
 
 function fraseAleatoria(fiesta: Fiesta) {
-  const lista = frasesDe(fiesta)
-  return lista[Math.floor(Math.random() * lista.length)]
+  const lista = frasesDe(fiesta);
+  return lista[Math.floor(Math.random() * lista.length)];
 }
 
 type Tarjeta = {
-  para: string
-  de: string
-  mensaje: string
-  firma: Firma
-  fiesta: Fiesta
-}
+  para: string;
+  de: string;
+  mensaje: string;
+  firma: Firma;
+  fiesta: Fiesta;
+};
 
-const API = `${SUPABASE_URL}/rest/v1/mensajes`
+const API = `${SUPABASE_URL}/rest/v1/mensajes`;
 // Cambiamos la clave para empezar con el mural vacío.
-const CLAVE_MENSAJES = 'mensajes-v2'
+const CLAVE_MENSAJES = "mensajes-v2";
 
 async function leerMensajes(): Promise<Mensaje[]> {
   if (!SUPABASE_URL) {
-    localStorage.removeItem('mensajes')
-    return JSON.parse(localStorage.getItem(CLAVE_MENSAJES) ?? '[]')
+    localStorage.removeItem("mensajes");
+    return JSON.parse(localStorage.getItem(CLAVE_MENSAJES) ?? "[]");
   }
   const r = await fetch(`${API}?select=id,nombre,texto&order=id.desc&limit=60`, {
     headers: { apikey: SUPABASE_KEY },
-  })
-  if (!r.ok) throw new Error('No se pudo leer')
-  return r.json()
+  });
+  if (!r.ok) throw new Error("No se pudo leer");
+  return r.json();
 }
 
 async function guardarMensaje(m: Mensaje) {
   if (!SUPABASE_URL) {
-    const lista = await leerMensajes()
-    localStorage.setItem(CLAVE_MENSAJES, JSON.stringify([m, ...lista]))
-    return
+    const lista = await leerMensajes();
+    localStorage.setItem(CLAVE_MENSAJES, JSON.stringify([m, ...lista]));
+    return;
   }
   const r = await fetch(API, {
-    method: 'POST',
-    headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+    method: "POST",
+    headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" },
     body: JSON.stringify(m),
-  })
-  if (!r.ok) throw new Error('No se pudo guardar')
+  });
+  if (!r.ok) throw new Error("No se pudo guardar");
 }
 
 // Navidad hasta el 26 de diciembre; después, Año Nuevo
 function fiestaActual(): Fiesta {
-  const hoy = new Date()
-  const mes = hoy.getMonth()
+  const hoy = new Date();
+  const mes = hoy.getMonth();
   if (mes === 11 && hoy.getDate() <= 26) {
     return {
-      titulo: '¡Feliz Navidad!',
+      titulo: "¡Feliz Navidad!",
       deseo: FRASES_NAVIDAD[Math.floor(Math.random() * FRASES_NAVIDAD.length)],
-    }
+    };
   }
-  const anio = mes === 0 ? hoy.getFullYear() : hoy.getFullYear() + 1
+  const anio = mes === 0 ? hoy.getFullYear() : hoy.getFullYear() + 1;
   return {
     titulo: `¡Feliz ${anio}!`,
     deseo: FRASES_ANIO[Math.floor(Math.random() * FRASES_ANIO.length)],
-  }
+  };
 }
 
 // ---------- Recursos para la tarjeta ----------
 
-let imagenFondo: HTMLImageElement | null = null
-let promesaFondo: Promise<void> | null = null
+let imagenFondo: HTMLImageElement | null = null;
+let promesaFondo: Promise<void> | null = null;
 
 function cargarFondo(): Promise<void> {
-  if (imagenFondo) return Promise.resolve()
+  if (imagenFondo) return Promise.resolve();
   if (!promesaFondo) {
     promesaFondo = new Promise((resolve) => {
-      const img = new Image()
+      const img = new Image();
       img.onload = () => {
-        imagenFondo = img
-        resolve()
-      }
+        imagenFondo = img;
+        resolve();
+      };
       img.onerror = () => {
-        promesaFondo = null
-        resolve()
-      }
-      img.src = '/fondo-saludo.jpg'
-    })
+        promesaFondo = null;
+        resolve();
+      };
+      img.src = import.meta.env.BASE_URL + "fondo-saludo.jpg";
+    });
   }
-  return promesaFondo
+  return promesaFondo;
 }
 
 async function fuentesListas() {
-  if (!('fonts' in document)) return
+  if (!("fonts" in document)) return;
   try {
     await Promise.all([
       document.fonts.load('700 108px "Mountains of Christmas"'),
-      document.fonts.load('400 46px Nunito'),
-      document.fonts.load('700 46px Nunito'),
-    ])
-    await document.fonts.ready
+      document.fonts.load("400 46px Nunito"),
+      document.fonts.load("700 46px Nunito"),
+    ]);
+    await document.fonts.ready;
   } catch {
     // Si falla, se dibuja con las fuentes de respaldo.
   }
 }
 
 async function recursosListos() {
-  await Promise.all([fuentesListas(), cargarFondo()])
+  await Promise.all([fuentesListas(), cargarFondo()]);
 }
 
 function envolverTexto(ctx: CanvasRenderingContext2D, texto: string, maxAncho: number) {
-  const lineas: string[] = []
-  let actual = ''
-  for (const palabra of texto.split(' ')) {
-    const prueba = actual ? `${actual} ${palabra}` : palabra
+  const lineas: string[] = [];
+  let actual = "";
+  for (const palabra of texto.split(" ")) {
+    const prueba = actual ? `${actual} ${palabra}` : palabra;
     if (ctx.measureText(prueba).width > maxAncho && actual) {
-      lineas.push(actual)
-      actual = palabra
+      lineas.push(actual);
+      actual = palabra;
     } else {
-      actual = prueba
+      actual = prueba;
     }
   }
-  if (actual) lineas.push(actual)
-  return lineas
+  if (actual) lineas.push(actual);
+  return lineas;
 }
 
 function ajustarTexto(
@@ -181,13 +182,13 @@ function ajustarTexto(
   peso: number,
   familia: string,
 ) {
-  let tam = tamMax
-  x.font = `${peso} ${tam}px ${familia}`
+  let tam = tamMax;
+  x.font = `${peso} ${tam}px ${familia}`;
   while (x.measureText(texto).width > maxAncho && tam > tamMin) {
-    tam -= 3
-    x.font = `${peso} ${tam}px ${familia}`
+    tam -= 3;
+    x.font = `${peso} ${tam}px ${familia}`;
   }
-  return tam
+  return tam;
 }
 
 function dibujarCopo(
@@ -198,527 +199,537 @@ function dibujarCopo(
   color: string,
   grosor = 3,
 ) {
-  x.save()
-  x.translate(cx, cy)
-  x.strokeStyle = color
-  x.lineWidth = grosor
-  x.lineCap = 'round'
+  x.save();
+  x.translate(cx, cy);
+  x.strokeStyle = color;
+  x.lineWidth = grosor;
+  x.lineCap = "round";
   for (let i = 0; i < 6; i++) {
-    x.rotate(Math.PI / 3)
-    x.beginPath()
-    x.moveTo(0, 0)
-    x.lineTo(0, -radio)
-    x.stroke()
-    x.beginPath()
-    x.moveTo(0, -radio * 0.62)
-    x.lineTo(radio * 0.24, -radio * 0.84)
-    x.moveTo(0, -radio * 0.62)
-    x.lineTo(-radio * 0.24, -radio * 0.84)
-    x.stroke()
+    x.rotate(Math.PI / 3);
+    x.beginPath();
+    x.moveTo(0, 0);
+    x.lineTo(0, -radio);
+    x.stroke();
+    x.beginPath();
+    x.moveTo(0, -radio * 0.62);
+    x.lineTo(radio * 0.24, -radio * 0.84);
+    x.moveTo(0, -radio * 0.62);
+    x.lineTo(-radio * 0.24, -radio * 0.84);
+    x.stroke();
   }
-  x.restore()
+  x.restore();
 }
 
-function dibujarDestello(x: CanvasRenderingContext2D, cx: number, cy: number, r: number, color: string) {
-  x.save()
-  x.translate(cx, cy)
-  x.fillStyle = color
-  x.beginPath()
+function dibujarDestello(
+  x: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  color: string,
+) {
+  x.save();
+  x.translate(cx, cy);
+  x.fillStyle = color;
+  x.beginPath();
   for (let i = 0; i < 8; i++) {
-    const ang = (Math.PI / 4) * i
-    const radio = i % 2 === 0 ? r : r * 0.28
-    x.lineTo(Math.cos(ang) * radio, Math.sin(ang) * radio)
+    const ang = (Math.PI / 4) * i;
+    const radio = i % 2 === 0 ? r : r * 0.28;
+    x.lineTo(Math.cos(ang) * radio, Math.sin(ang) * radio);
   }
-  x.closePath()
-  x.fill()
-  x.restore()
+  x.closePath();
+  x.fill();
+  x.restore();
 }
 
 function dibujarSello(x: CanvasRenderingContext2D, sx: number, sy: number, sw: number, sh: number) {
-  x.save()
-  x.fillStyle = '#fffdf7'
-  x.beginPath()
-  x.roundRect(sx, sy, sw, sh, 6)
-  x.fill()
+  x.save();
+  x.fillStyle = "#fffdf7";
+  x.beginPath();
+  x.roundRect(sx, sy, sw, sh, 6);
+  x.fill();
   // perforaciones del sello
-  x.fillStyle = '#fbf3e4'
+  x.fillStyle = "#fbf3e4";
   for (let px = sx + 11; px < sx + sw - 4; px += 18) {
     for (const py of [sy, sy + sh]) {
-      x.beginPath()
-      x.arc(px, py, 4.5, 0, Math.PI * 2)
-      x.fill()
+      x.beginPath();
+      x.arc(px, py, 4.5, 0, Math.PI * 2);
+      x.fill();
     }
   }
   for (let py = sy + 11; py < sy + sh - 4; py += 18) {
     for (const px of [sx, sx + sw]) {
-      x.beginPath()
-      x.arc(px, py, 4.5, 0, Math.PI * 2)
-      x.fill()
+      x.beginPath();
+      x.arc(px, py, 4.5, 0, Math.PI * 2);
+      x.fill();
     }
   }
-  x.fillStyle = '#B3142B'
-  x.beginPath()
-  x.roundRect(sx + 13, sy + 13, sw - 26, sh - 26, 5)
-  x.fill()
-  x.strokeStyle = 'rgba(251, 243, 228, 0.72)'
-  x.lineWidth = 2
-  x.beginPath()
-  x.roundRect(sx + 20, sy + 20, sw - 40, sh - 40, 3)
-  x.stroke()
-  dibujarCopo(x, sx + sw / 2, sy + 66, 23, '#fbf3e4', 3.5)
-  x.fillStyle = '#fbf3e4'
-  x.font = '800 16px Nunito, system-ui, sans-serif'
-  x.textAlign = 'center'
-  x.textBaseline = 'alphabetic'
-  x.fillText('NAVIDAD', sx + sw / 2, sy + sh - 26)
-  x.restore()
+  x.fillStyle = "#B3142B";
+  x.beginPath();
+  x.roundRect(sx + 13, sy + 13, sw - 26, sh - 26, 5);
+  x.fill();
+  x.strokeStyle = "rgba(251, 243, 228, 0.72)";
+  x.lineWidth = 2;
+  x.beginPath();
+  x.roundRect(sx + 20, sy + 20, sw - 40, sh - 40, 3);
+  x.stroke();
+  dibujarCopo(x, sx + sw / 2, sy + 66, 23, "#fbf3e4", 3.5);
+  x.fillStyle = "#fbf3e4";
+  x.font = "800 16px Nunito, system-ui, sans-serif";
+  x.textAlign = "center";
+  x.textBaseline = "alphabetic";
+  x.fillText("NAVIDAD", sx + sw / 2, sy + sh - 26);
+  x.restore();
 }
 
 // Dibuja la carta navideña en un canvas de 1080 x 1440
 function dibujarTarjeta(canvas: HTMLCanvasElement, tarjeta: Tarjeta) {
-  const { para, de, mensaje, firma, fiesta } = tarjeta
-  canvas.width = 1080
-  canvas.height = 1440
-  const x = canvas.getContext('2d')
-  if (!x) return
-  const AN = 1080
-  const AL = 1440
+  const { para, de, mensaje, firma, fiesta } = tarjeta;
+  canvas.width = 1080;
+  canvas.height = 1440;
+  const x = canvas.getContext("2d");
+  if (!x) return;
+  const AN = 1080;
+  const AL = 1440;
 
   // Fondo del marco y bastones de caramelo
-  x.fillStyle = '#fffaf5'
-  x.fillRect(0, 0, AN, AL)
-  x.save()
-  x.strokeStyle = '#B3142B'
-  x.lineWidth = 30
-  x.lineCap = 'butt'
+  x.fillStyle = "#fffaf5";
+  x.fillRect(0, 0, AN, AL);
+  x.save();
+  x.strokeStyle = "#B3142B";
+  x.lineWidth = 30;
+  x.lineCap = "butt";
   for (let i = -AL; i < AN + AL; i += 64) {
-    x.beginPath()
-    x.moveTo(i, AL)
-    x.lineTo(i + AL, 0)
-    x.stroke()
+    x.beginPath();
+    x.moveTo(i, AL);
+    x.lineTo(i + AL, 0);
+    x.stroke();
   }
-  x.restore()
+  x.restore();
 
   // Hoja de papel
-  const px = 32
-  const py = 32
-  const pw = AN - 64
-  const ph = AL - 64
-  x.save()
-  x.shadowColor = 'rgba(0, 0, 0, 0.18)'
-  x.shadowBlur = 18
-  x.shadowOffsetY = 6
-  x.fillStyle = '#fbf3e4'
-  x.beginPath()
-  x.roundRect(px, py, pw, ph, 26)
-  x.fill()
-  x.restore()
+  const px = 32;
+  const py = 32;
+  const pw = AN - 64;
+  const ph = AL - 64;
+  x.save();
+  x.shadowColor = "rgba(0, 0, 0, 0.18)";
+  x.shadowBlur = 18;
+  x.shadowOffsetY = 6;
+  x.fillStyle = "#fbf3e4";
+  x.beginPath();
+  x.roundRect(px, py, pw, ph, 26);
+  x.fill();
+  x.restore();
 
   // Textura suave de papel
-  x.save()
-  x.beginPath()
-  x.roundRect(px, py, pw, ph, 26)
-  x.clip()
+  x.save();
+  x.beginPath();
+  x.roundRect(px, py, pw, ph, 26);
+  x.clip();
   for (let ly = py; ly < py + ph; ly += 7) {
-    x.fillStyle = 'rgba(20, 82, 58, 0.018)'
-    x.fillRect(px, ly, pw, 1)
+    x.fillStyle = "rgba(20, 82, 58, 0.018)";
+    x.fillRect(px, ly, pw, 1);
   }
-  x.restore()
+  x.restore();
 
   // Filo dorado interior
-  x.strokeStyle = '#D9A441'
-  x.lineWidth = 3
-  x.beginPath()
-  x.roundRect(52, 52, AN - 104, AL - 104, 18)
-  x.stroke()
+  x.strokeStyle = "#D9A441";
+  x.lineWidth = 3;
+  x.beginPath();
+  x.roundRect(52, 52, AN - 104, AL - 104, 18);
+  x.stroke();
 
   // Copos decorativos en las esquinas inferiores
-  dibujarCopo(x, 86, AL - 88, 30, 'rgba(20, 82, 58, 0.16)', 3)
-  dibujarCopo(x, AN - 86, AL - 88, 30, 'rgba(20, 82, 58, 0.16)', 3)
+  dibujarCopo(x, 86, AL - 88, 30, "rgba(20, 82, 58, 0.16)", 3);
+  dibujarCopo(x, AN - 86, AL - 88, 30, "rgba(20, 82, 58, 0.16)", 3);
   // Copos grandes muy suaves de fondo
-  dibujarCopo(x, 142, 432, 54, 'rgba(20, 82, 58, 0.06)', 4)
-  dibujarCopo(x, AN - 142, 432, 54, 'rgba(20, 82, 58, 0.06)', 4)
-  dibujarCopo(x, 112, 1052, 40, 'rgba(217, 164, 65, 0.14)', 3)
-  dibujarCopo(x, AN - 112, 1052, 40, 'rgba(217, 164, 65, 0.14)', 3)
+  dibujarCopo(x, 142, 432, 54, "rgba(20, 82, 58, 0.06)", 4);
+  dibujarCopo(x, AN - 142, 432, 54, "rgba(20, 82, 58, 0.06)", 4);
+  dibujarCopo(x, 112, 1052, 40, "rgba(217, 164, 65, 0.14)", 3);
+  dibujarCopo(x, AN - 112, 1052, 40, "rgba(217, 164, 65, 0.14)", 3);
 
   // Halo cálido detrás del título
-  const halo = x.createRadialGradient(540, 280, 30, 540, 280, 350)
-  halo.addColorStop(0, 'rgba(217, 164, 65, 0.2)')
-  halo.addColorStop(1, 'rgba(217, 164, 65, 0)')
-  x.fillStyle = halo
-  x.fillRect(170, 90, 740, 390)
+  const halo = x.createRadialGradient(540, 280, 30, 540, 280, 350);
+  halo.addColorStop(0, "rgba(217, 164, 65, 0.2)");
+  halo.addColorStop(1, "rgba(217, 164, 65, 0)");
+  x.fillStyle = halo;
+  x.fillRect(170, 90, 740, 390);
 
   // Matasellos
-  x.save()
-  x.strokeStyle = 'rgba(20, 82, 58, 0.3)'
-  x.lineWidth = 3
+  x.save();
+  x.strokeStyle = "rgba(20, 82, 58, 0.3)";
+  x.lineWidth = 3;
   for (const r of [58, 46]) {
-    x.beginPath()
-    x.arc(802, 152, r, 0, Math.PI * 2)
-    x.stroke()
+    x.beginPath();
+    x.arc(802, 152, r, 0, Math.PI * 2);
+    x.stroke();
   }
   for (let i = 0; i < 4; i++) {
-    x.beginPath()
+    x.beginPath();
     for (let wx = 596; wx <= 728; wx += 4) {
-      const wy = 126 + i * 17 + Math.sin((wx - 596) / 14) * 5
-      if (wx === 596) x.moveTo(wx, wy)
-      else x.lineTo(wx, wy)
+      const wy = 126 + i * 17 + Math.sin((wx - 596) / 14) * 5;
+      if (wx === 596) x.moveTo(wx, wy);
+      else x.lineTo(wx, wy);
     }
-    x.stroke()
+    x.stroke();
   }
-  x.fillStyle = 'rgba(20, 82, 58, 0.55)'
-  x.font = '800 15px Nunito, system-ui, sans-serif'
-  x.textAlign = 'center'
-  x.textBaseline = 'middle'
-  x.fillText('POLO NORTE', 802, 152)
-  x.restore()
+  x.fillStyle = "rgba(20, 82, 58, 0.55)";
+  x.font = "800 15px Nunito, system-ui, sans-serif";
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.fillText("POLO NORTE", 802, 152);
+  x.restore();
 
   // Sello postal
-  dibujarSello(x, 856, 60, 136, 178)
+  dibujarSello(x, 856, 60, 136, 178);
 
   // Sobrelínea
-  x.textAlign = 'left'
-  x.textBaseline = 'alphabetic'
-  x.fillStyle = '#B3142B'
-  const esNavidad = fiesta.titulo.includes('Navidad')
-  const sobrelinea = de ? `De ${de} para ${para}` : esNavidad ? 'CARTA A SANTA' : 'CARTA DE AÑO NUEVO'
-  const lineaVisible = de ? sobrelinea : sobrelinea.split('').join(' ')
-  x.font = de ? '800 26px Nunito, system-ui, sans-serif' : '800 25px Nunito, system-ui, sans-serif'
-  const anchoLinea = Math.min(430, x.measureText(lineaVisible).width)
-  x.fillText(lineaVisible, 112, 130, 430)
-  dibujarDestello(x, 92, 120, 11, '#D9A441')
-  x.strokeStyle = 'rgba(217, 164, 65, 0.85)'
-  x.lineWidth = 3
-  x.lineCap = 'round'
-  x.beginPath()
-  x.moveTo(112, 148)
-  x.lineTo(112 + anchoLinea, 148)
-  x.stroke()
-  dibujarDestello(x, 112 + anchoLinea + 16, 148, 8, '#D9A441')
+  x.textAlign = "left";
+  x.textBaseline = "alphabetic";
+  x.fillStyle = "#B3142B";
+  const esNavidad = fiesta.titulo.includes("Navidad");
+  const sobrelinea = de
+    ? `De ${de} para ${para}`
+    : esNavidad
+      ? "CARTA A SANTA"
+      : "CARTA DE AÑO NUEVO";
+  const lineaVisible = de ? sobrelinea : sobrelinea.split("").join(" ");
+  x.font = de ? "800 26px Nunito, system-ui, sans-serif" : "800 25px Nunito, system-ui, sans-serif";
+  const anchoLinea = Math.min(430, x.measureText(lineaVisible).width);
+  x.fillText(lineaVisible, 112, 130, 430);
+  dibujarDestello(x, 92, 120, 11, "#D9A441");
+  x.strokeStyle = "rgba(217, 164, 65, 0.85)";
+  x.lineWidth = 3;
+  x.lineCap = "round";
+  x.beginPath();
+  x.moveTo(112, 148);
+  x.lineTo(112 + anchoLinea, 148);
+  x.stroke();
+  dibujarDestello(x, 112 + anchoLinea + 16, 148, 8, "#D9A441");
 
   // Título
-  x.textAlign = 'center'
-  x.textBaseline = 'alphabetic'
-  ajustarTexto(x, fiesta.titulo, 820, 104, 56, 700, '"Mountains of Christmas", Georgia, serif')
-  x.save()
-  x.shadowColor = 'rgba(125, 17, 32, 0.22)'
-  x.shadowBlur = 8
-  x.shadowOffsetY = 4
-  x.fillStyle = '#B3142B'
-  x.fillText(fiesta.titulo, 540, 286)
-  x.restore()
-  dibujarDestello(x, 158, 238, 16, '#D9A441')
-  dibujarDestello(x, 924, 222, 13, '#D9A441')
+  x.textAlign = "center";
+  x.textBaseline = "alphabetic";
+  ajustarTexto(x, fiesta.titulo, 820, 104, 56, 700, '"Mountains of Christmas", Georgia, serif');
+  x.save();
+  x.shadowColor = "rgba(125, 17, 32, 0.22)";
+  x.shadowBlur = 8;
+  x.shadowOffsetY = 4;
+  x.fillStyle = "#B3142B";
+  x.fillText(fiesta.titulo, 540, 286);
+  x.restore();
+  dibujarDestello(x, 158, 238, 16, "#D9A441");
+  dibujarDestello(x, 924, 222, 13, "#D9A441");
 
   // Nombre (más grande y protagonista)
-  ajustarTexto(x, para, 850, 142, 64, 700, '"Mountains of Christmas", Georgia, serif')
-  x.save()
-  x.shadowColor = 'rgba(20, 82, 58, 0.22)'
-  x.shadowBlur = 8
-  x.shadowOffsetY = 5
-  x.fillStyle = '#14523A'
-  x.fillText(para, 540, 444)
-  x.restore()
+  ajustarTexto(x, para, 850, 142, 64, 700, '"Mountains of Christmas", Georgia, serif');
+  x.save();
+  x.shadowColor = "rgba(20, 82, 58, 0.22)";
+  x.shadowBlur = 8;
+  x.shadowOffsetY = 5;
+  x.fillStyle = "#14523A";
+  x.fillText(para, 540, 444);
+  x.restore();
 
   // Adorno bajo el nombre
-  x.strokeStyle = 'rgba(217, 164, 65, 0.9)'
-  x.lineWidth = 3
-  x.lineCap = 'round'
-  x.beginPath()
-  x.moveTo(318, 492)
-  x.lineTo(502, 492)
-  x.moveTo(578, 492)
-  x.lineTo(762, 492)
-  x.stroke()
-  x.save()
-  x.translate(540, 492)
-  x.fillStyle = '#D9A441'
-  x.beginPath()
+  x.strokeStyle = "rgba(217, 164, 65, 0.9)";
+  x.lineWidth = 3;
+  x.lineCap = "round";
+  x.beginPath();
+  x.moveTo(318, 492);
+  x.lineTo(502, 492);
+  x.moveTo(578, 492);
+  x.lineTo(762, 492);
+  x.stroke();
+  x.save();
+  x.translate(540, 492);
+  x.fillStyle = "#D9A441";
+  x.beginPath();
   for (let i = 0; i < 8; i++) {
-    const ang = (Math.PI / 4) * i
-    const r = i % 2 === 0 ? 18 : 5
-    x.lineTo(Math.cos(ang) * r, Math.sin(ang) * r)
+    const ang = (Math.PI / 4) * i;
+    const r = i % 2 === 0 ? 18 : 5;
+    x.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
   }
-  x.closePath()
-  x.fill()
-  x.restore()
-  dibujarDestello(x, 300, 492, 7, '#D9A441')
-  dibujarDestello(x, 780, 492, 7, '#D9A441')
+  x.closePath();
+  x.fill();
+  x.restore();
+  dibujarDestello(x, 300, 492, 7, "#D9A441");
+  dibujarDestello(x, 780, 492, 7, "#D9A441");
 
   // Foto con marco blanco y cinta adhesiva
-  const mx = 116
-  const my = 530
-  const mw = 848
-  const mh = 344
-  const fx = 132
-  const fy = 546
-  const fw = 816
-  const fh = 312
-  const fr = 14
-  x.save()
-  x.shadowColor = 'rgba(20, 30, 30, 0.28)'
-  x.shadowBlur = 22
-  x.shadowOffsetY = 10
-  x.fillStyle = '#fffdf8'
-  x.beginPath()
-  x.roundRect(mx, my, mw, mh, 20)
-  x.fill()
-  x.restore()
-  x.save()
-  x.beginPath()
-  x.roundRect(fx, fy, fw, fh, fr)
-  x.clip()
+  const mx = 116;
+  const my = 530;
+  const mw = 848;
+  const mh = 344;
+  const fx = 132;
+  const fy = 546;
+  const fw = 816;
+  const fh = 312;
+  const fr = 14;
+  x.save();
+  x.shadowColor = "rgba(20, 30, 30, 0.28)";
+  x.shadowBlur = 22;
+  x.shadowOffsetY = 10;
+  x.fillStyle = "#fffdf8";
+  x.beginPath();
+  x.roundRect(mx, my, mw, mh, 20);
+  x.fill();
+  x.restore();
+  x.save();
+  x.beginPath();
+  x.roundRect(fx, fy, fw, fh, fr);
+  x.clip();
   if (imagenFondo) {
-    const iw = imagenFondo.naturalWidth
-    const ih = imagenFondo.naturalHeight
-    const escala = Math.max(fw / iw, fh / ih)
-    const sw = fw / escala
-    const sh = fh / escala
-    const sx = Math.max(0, Math.min(iw - sw, iw * 0.5 - sw / 2))
-    const sy = Math.max(0, Math.min(ih - sh, ih * 0.55 - sh / 2))
-    x.drawImage(imagenFondo, sx, sy, sw, sh, fx, fy, fw, fh)
+    const iw = imagenFondo.naturalWidth;
+    const ih = imagenFondo.naturalHeight;
+    const escala = Math.max(fw / iw, fh / ih);
+    const sw = fw / escala;
+    const sh = fh / escala;
+    const sx = Math.max(0, Math.min(iw - sw, iw * 0.5 - sw / 2));
+    const sy = Math.max(0, Math.min(ih - sh, ih * 0.55 - sh / 2));
+    x.drawImage(imagenFondo, sx, sy, sw, sh, fx, fy, fw, fh);
   } else {
-    const g = x.createLinearGradient(0, fy, 0, fy + fh)
-    g.addColorStop(0, '#0B1B3A')
-    g.addColorStop(1, '#14523A')
-    x.fillStyle = g
-    x.fillRect(fx, fy, fw, fh)
-    dibujarCopo(x, 540, fy + fh / 2, 70, 'rgba(238, 245, 255, 0.5)', 5)
+    const g = x.createLinearGradient(0, fy, 0, fy + fh);
+    g.addColorStop(0, "#0B1B3A");
+    g.addColorStop(1, "#14523A");
+    x.fillStyle = g;
+    x.fillRect(fx, fy, fw, fh);
+    dibujarCopo(x, 540, fy + fh / 2, 70, "rgba(238, 245, 255, 0.5)", 5);
   }
-  const velo = x.createLinearGradient(0, fy + fh * 0.55, 0, fy + fh)
-  velo.addColorStop(0, 'rgba(6, 15, 36, 0)')
-  velo.addColorStop(1, 'rgba(6, 15, 36, 0.32)')
-  x.fillStyle = velo
-  x.fillRect(fx, fy, fw, fh)
-  x.restore()
-  x.strokeStyle = 'rgba(20, 82, 58, 0.14)'
-  x.lineWidth = 2
-  x.beginPath()
-  x.roundRect(fx, fy, fw, fh, fr)
-  x.stroke()
+  const velo = x.createLinearGradient(0, fy + fh * 0.55, 0, fy + fh);
+  velo.addColorStop(0, "rgba(6, 15, 36, 0)");
+  velo.addColorStop(1, "rgba(6, 15, 36, 0.32)");
+  x.fillStyle = velo;
+  x.fillRect(fx, fy, fw, fh);
+  x.restore();
+  x.strokeStyle = "rgba(20, 82, 58, 0.14)";
+  x.lineWidth = 2;
+  x.beginPath();
+  x.roundRect(fx, fy, fw, fh, fr);
+  x.stroke();
 
   // Cintas de colores en las esquinas de la foto
   const cinta = (cx: number, cy: number, ang: number, color: string) => {
-    x.save()
-    x.translate(cx, cy)
-    x.rotate((ang * Math.PI) / 180)
-    x.fillStyle = color
-    x.globalAlpha = 0.86
-    x.beginPath()
-    x.roundRect(-52, -13, 104, 26, 3)
-    x.fill()
-    x.restore()
-  }
-  cinta(mx + 36, my + 8, -9, '#B3142B')
-  cinta(mx + mw - 36, my + 8, 9, '#14523A')
+    x.save();
+    x.translate(cx, cy);
+    x.rotate((ang * Math.PI) / 180);
+    x.fillStyle = color;
+    x.globalAlpha = 0.86;
+    x.beginPath();
+    x.roundRect(-52, -13, 104, 26, 3);
+    x.fill();
+    x.restore();
+  };
+  cinta(mx + 36, my + 8, -9, "#B3142B");
+  cinta(mx + mw - 36, my + 8, 9, "#14523A");
 
   // Mensaje (el tamaño baja si el texto es largo)
-  const areaMsgTop = 918
-  const areaMsgAlto = 238
-  let tamMsg = 43
-  let interlinea = 58
-  let lineas: string[] = []
+  const areaMsgTop = 918;
+  const areaMsgAlto = 238;
+  let tamMsg = 43;
+  let interlinea = 58;
+  let lineas: string[] = [];
   for (const prueba of [43, 39, 36, 33, 30, 27, 24]) {
-    tamMsg = prueba
-    interlinea = Math.round(prueba * 1.32)
-    x.font = `700 ${tamMsg}px Nunito, system-ui, sans-serif`
-    lineas = envolverTexto(x, mensaje, 800)
-    if (lineas.length * interlinea <= areaMsgAlto) break
+    tamMsg = prueba;
+    interlinea = Math.round(prueba * 1.32);
+    x.font = `700 ${tamMsg}px Nunito, system-ui, sans-serif`;
+    lineas = envolverTexto(x, mensaje, 800);
+    if (lineas.length * interlinea <= areaMsgAlto) break;
   }
-  x.fillStyle = '#22392f'
-  x.textAlign = 'center'
-  x.textBaseline = 'alphabetic'
-  const altoTexto = lineas.length * interlinea
-  const inicio = areaMsgTop + (areaMsgAlto - altoTexto) / 2 + tamMsg * 0.82
-  lineas.forEach((linea, i) => x.fillText(linea, 540, inicio + i * interlinea, 840))
+  x.fillStyle = "#22392f";
+  x.textAlign = "center";
+  x.textBaseline = "alphabetic";
+  const altoTexto = lineas.length * interlinea;
+  const inicio = areaMsgTop + (areaMsgAlto - altoTexto) / 2 + tamMsg * 0.82;
+  lineas.forEach((linea, i) => x.fillText(linea, 540, inicio + i * interlinea, 840));
 
   // Firma: la tarjeta propia la firma Paulo; la tarjeta para otra persona la firma quien la envía.
-  const firmante = de || FIRMANTE
-  const cierre = de ? 'Con cariño,' : firma === 'aprecio' ? 'Con aprecio,' : 'Con cariño,'
-  x.fillStyle = '#8a5a2b'
-  x.font = '700 46px "Mountains of Christmas", Georgia, serif'
-  x.fillText(cierre, 540, 1214)
-  ajustarTexto(x, firmante, 760, 84, 48, 700, '"Mountains of Christmas", Georgia, serif')
-  x.fillStyle = '#14523A'
-  x.fillText(firmante, 540, 1298)
-  x.strokeStyle = 'rgba(217, 164, 65, 0.9)'
-  x.lineWidth = 3
-  x.lineCap = 'round'
-  x.beginPath()
-  x.moveTo(420, 1322)
-  x.lineTo(660, 1322)
-  x.stroke()
-  dibujarDestello(x, 540, 1322, 9, '#D9A441')
-  x.fillStyle = 'rgba(20, 82, 58, 0.55)'
-  x.font = '800 19px Nunito, system-ui, sans-serif'
-  x.fillText('A I H O L I D A Y S   ·   P O L O   N O R T E', 540, 1362)
+  const firmante = de || FIRMANTE;
+  const cierre = de ? "Con cariño," : firma === "aprecio" ? "Con aprecio," : "Con cariño,";
+  x.fillStyle = "#8a5a2b";
+  x.font = '700 46px "Mountains of Christmas", Georgia, serif';
+  x.fillText(cierre, 540, 1214);
+  ajustarTexto(x, firmante, 760, 84, 48, 700, '"Mountains of Christmas", Georgia, serif');
+  x.fillStyle = "#14523A";
+  x.fillText(firmante, 540, 1298);
+  x.strokeStyle = "rgba(217, 164, 65, 0.9)";
+  x.lineWidth = 3;
+  x.lineCap = "round";
+  x.beginPath();
+  x.moveTo(420, 1322);
+  x.lineTo(660, 1322);
+  x.stroke();
+  dibujarDestello(x, 540, 1322, 9, "#D9A441");
+  x.fillStyle = "rgba(20, 82, 58, 0.55)";
+  x.font = "800 19px Nunito, system-ui, sans-serif";
+  x.fillText("A I H O L I D A Y S   ·   P O L O   N O R T E", 540, 1362);
 }
 
 // Dibuja el mural de deseos completo en un canvas para descargarlo como imagen
 function dibujarMural(canvas: HTMLCanvasElement, mensajes: Mensaje[]) {
-  canvas.width = 1200
-  canvas.height = 100
-  const x = canvas.getContext('2d')
-  if (!x) return
-  const AN = 1200
-  const MARGEN = 34
-  const COLS = 3
-  const GAPX = 26
-  const GAPY = 30
-  const ANCHO_NOTAS = AN - MARGEN * 2 - 44
-  const ANCHO_COL = (ANCHO_NOTAS - GAPX * (COLS - 1)) / COLS
-  const PAD_TEXTO = 22
-  const ANCHO_TEXTO = ANCHO_COL - PAD_TEXTO * 2
-  const FUENTE = '700 24px Nunito, system-ui, sans-serif'
-  const INTERLINEA = 31
+  canvas.width = 1200;
+  canvas.height = 100;
+  const x = canvas.getContext("2d");
+  if (!x) return;
+  const AN = 1200;
+  const MARGEN = 34;
+  const COLS = 3;
+  const GAPX = 26;
+  const GAPY = 30;
+  const ANCHO_NOTAS = AN - MARGEN * 2 - 44;
+  const ANCHO_COL = (ANCHO_NOTAS - GAPX * (COLS - 1)) / COLS;
+  const PAD_TEXTO = 22;
+  const ANCHO_TEXTO = ANCHO_COL - PAD_TEXTO * 2;
+  const FUENTE = "700 24px Nunito, system-ui, sans-serif";
+  const INTERLINEA = 31;
 
-  type Pieza = { lineas: string[]; nombre: string; alto: number; estilo: number }
+  type Pieza = { lineas: string[]; nombre: string; alto: number; estilo: number };
   const piezas: Pieza[] = mensajes.map((m, i) => {
-    x.font = FUENTE
-    const lineas = envolverTexto(x, m.texto, ANCHO_TEXTO)
-    const alto = 30 + lineas.length * INTERLINEA + 14 + 24 + 24
-    return { lineas, nombre: `— ${m.nombre}`, alto, estilo: i % 3 }
-  })
+    x.font = FUENTE;
+    const lineas = envolverTexto(x, m.texto, ANCHO_TEXTO);
+    const alto = 30 + lineas.length * INTERLINEA + 14 + 24 + 24;
+    return { lineas, nombre: `— ${m.nombre}`, alto, estilo: i % 3 };
+  });
 
   // Filas de hasta 3 notas
-  const filas: Pieza[][] = []
-  for (let i = 0; i < piezas.length; i += COLS) filas.push(piezas.slice(i, i + COLS))
+  const filas: Pieza[][] = [];
+  for (let i = 0; i < piezas.length; i += COLS) filas.push(piezas.slice(i, i + COLS));
   const altoFilas = filas.reduce(
     (total, fila) => total + Math.max(...fila.map((p) => p.alto)) + GAPY,
     0,
-  )
-  const CABECERA = 216
-  const PIE = 104
-  const AL = MARGEN + 40 + CABECERA + altoFilas + PIE + MARGEN
+  );
+  const CABECERA = 216;
+  const PIE = 104;
+  const AL = MARGEN + 40 + CABECERA + altoFilas + PIE + MARGEN;
 
-  canvas.width = AN
-  canvas.height = AL
+  canvas.width = AN;
+  canvas.height = AL;
 
   // Marco de bastones de caramelo
-  x.fillStyle = '#fffaf5'
-  x.fillRect(0, 0, AN, AL)
-  x.save()
-  x.strokeStyle = '#B3142B'
-  x.lineWidth = 28
+  x.fillStyle = "#fffaf5";
+  x.fillRect(0, 0, AN, AL);
+  x.save();
+  x.strokeStyle = "#B3142B";
+  x.lineWidth = 28;
   for (let i = -AL; i < AN + AL; i += 60) {
-    x.beginPath()
-    x.moveTo(i, AL)
-    x.lineTo(i + AL, 0)
-    x.stroke()
+    x.beginPath();
+    x.moveTo(i, AL);
+    x.lineTo(i + AL, 0);
+    x.stroke();
   }
-  x.restore()
+  x.restore();
 
   // Hoja de papel
-  x.save()
-  x.shadowColor = 'rgba(0, 0, 0, 0.18)'
-  x.shadowBlur = 18
-  x.shadowOffsetY = 6
-  x.fillStyle = '#fbf3e4'
-  x.beginPath()
-  x.roundRect(MARGEN, MARGEN, AN - MARGEN * 2, AL - MARGEN * 2, 24)
-  x.fill()
-  x.restore()
-  x.strokeStyle = '#D9A441'
-  x.lineWidth = 3
-  x.beginPath()
-  x.roundRect(MARGEN + 18, MARGEN + 18, AN - (MARGEN + 18) * 2, AL - (MARGEN + 18) * 2, 16)
-  x.stroke()
+  x.save();
+  x.shadowColor = "rgba(0, 0, 0, 0.18)";
+  x.shadowBlur = 18;
+  x.shadowOffsetY = 6;
+  x.fillStyle = "#fbf3e4";
+  x.beginPath();
+  x.roundRect(MARGEN, MARGEN, AN - MARGEN * 2, AL - MARGEN * 2, 24);
+  x.fill();
+  x.restore();
+  x.strokeStyle = "#D9A441";
+  x.lineWidth = 3;
+  x.beginPath();
+  x.roundRect(MARGEN + 18, MARGEN + 18, AN - (MARGEN + 18) * 2, AL - (MARGEN + 18) * 2, 16);
+  x.stroke();
 
   // Copos decorativos
-  dibujarCopo(x, MARGEN + 62, MARGEN + 64, 26, 'rgba(20, 82, 58, 0.18)', 3)
-  dibujarCopo(x, AN - MARGEN - 62, MARGEN + 64, 26, 'rgba(20, 82, 58, 0.18)', 3)
+  dibujarCopo(x, MARGEN + 62, MARGEN + 64, 26, "rgba(20, 82, 58, 0.18)", 3);
+  dibujarCopo(x, AN - MARGEN - 62, MARGEN + 64, 26, "rgba(20, 82, 58, 0.18)", 3);
 
   // Cabecera
-  x.textAlign = 'center'
-  x.textBaseline = 'alphabetic'
-  x.fillStyle = '#B3142B'
-  x.font = '700 88px "Mountains of Christmas", Georgia, serif'
-  x.fillText('Mural de deseos', AN / 2, MARGEN + 122)
-  dibujarDestello(x, AN / 2 - 316, MARGEN + 92, 15, '#D9A441')
-  dibujarDestello(x, AN / 2 + 316, MARGEN + 92, 13, '#D9A441')
-  x.fillStyle = '#14523A'
-  x.font = '700 27px Nunito, system-ui, sans-serif'
-  x.fillText('Deja tu deseo y léelo junto a los demás.', AN / 2, MARGEN + 170)
-  x.strokeStyle = 'rgba(217, 164, 65, 0.85)'
-  x.lineWidth = 3
-  x.lineCap = 'round'
-  x.beginPath()
-  x.moveTo(AN / 2 - 140, MARGEN + 200)
-  x.lineTo(AN / 2 + 140, MARGEN + 200)
-  x.stroke()
-  dibujarDestello(x, AN / 2, MARGEN + 200, 10, '#D9A441')
+  x.textAlign = "center";
+  x.textBaseline = "alphabetic";
+  x.fillStyle = "#B3142B";
+  x.font = '700 88px "Mountains of Christmas", Georgia, serif';
+  x.fillText("Mural de deseos", AN / 2, MARGEN + 122);
+  dibujarDestello(x, AN / 2 - 316, MARGEN + 92, 15, "#D9A441");
+  dibujarDestello(x, AN / 2 + 316, MARGEN + 92, 13, "#D9A441");
+  x.fillStyle = "#14523A";
+  x.font = "700 27px Nunito, system-ui, sans-serif";
+  x.fillText("Deja tu deseo y léelo junto a los demás.", AN / 2, MARGEN + 170);
+  x.strokeStyle = "rgba(217, 164, 65, 0.85)";
+  x.lineWidth = 3;
+  x.lineCap = "round";
+  x.beginPath();
+  x.moveTo(AN / 2 - 140, MARGEN + 200);
+  x.lineTo(AN / 2 + 140, MARGEN + 200);
+  x.stroke();
+  dibujarDestello(x, AN / 2, MARGEN + 200, 10, "#D9A441");
 
   // Notas
   const estilos = [
-    { fondo: '#fffdf6', borde: '#B3142B', texto: '#14523A', nombre: 'rgba(20, 82, 58, 0.78)' },
-    { fondo: '#B3142B', borde: '#8c0f21', texto: '#FBF1DA', nombre: 'rgba(251, 241, 218, 0.85)' },
-    { fondo: '#14523A', borde: '#0d3a28', texto: '#FBF1DA', nombre: 'rgba(251, 241, 218, 0.82)' },
-  ]
-  let y = MARGEN + 40 + CABECERA
+    { fondo: "#fffdf6", borde: "#B3142B", texto: "#14523A", nombre: "rgba(20, 82, 58, 0.78)" },
+    { fondo: "#B3142B", borde: "#8c0f21", texto: "#FBF1DA", nombre: "rgba(251, 241, 218, 0.85)" },
+    { fondo: "#14523A", borde: "#0d3a28", texto: "#FBF1DA", nombre: "rgba(251, 241, 218, 0.82)" },
+  ];
+  let y = MARGEN + 40 + CABECERA;
   filas.forEach((fila, fi) => {
-    const altoFila = Math.max(...fila.map((p) => p.alto))
+    const altoFila = Math.max(...fila.map((p) => p.alto));
     fila.forEach((p, ci) => {
-      const col = fi % 2 === 0 ? ci : COLS - 1 - ci
-      const est = estilos[p.estilo]
-      const cx = MARGEN + 22 + col * (ANCHO_COL + GAPX) + ANCHO_COL / 2
-      const cy = y + altoFila / 2
-      const giro = ((p.estilo === 1 ? 1 : -1) * (1 + (col % 2) * 0.4) * Math.PI) / 180
-      x.save()
-      x.translate(cx, cy)
-      x.rotate(giro)
-      x.shadowColor = 'rgba(0, 0, 0, 0.2)'
-      x.shadowBlur = 12
-      x.shadowOffsetY = 4
-      x.fillStyle = est.fondo
-      x.beginPath()
-      x.roundRect(-ANCHO_COL / 2, -p.alto / 2, ANCHO_COL, p.alto, 10)
-      x.fill()
-      x.shadowColor = 'transparent'
+      const col = fi % 2 === 0 ? ci : COLS - 1 - ci;
+      const est = estilos[p.estilo];
+      const cx = MARGEN + 22 + col * (ANCHO_COL + GAPX) + ANCHO_COL / 2;
+      const cy = y + altoFila / 2;
+      const giro = ((p.estilo === 1 ? 1 : -1) * (1 + (col % 2) * 0.4) * Math.PI) / 180;
+      x.save();
+      x.translate(cx, cy);
+      x.rotate(giro);
+      x.shadowColor = "rgba(0, 0, 0, 0.2)";
+      x.shadowBlur = 12;
+      x.shadowOffsetY = 4;
+      x.fillStyle = est.fondo;
+      x.beginPath();
+      x.roundRect(-ANCHO_COL / 2, -p.alto / 2, ANCHO_COL, p.alto, 10);
+      x.fill();
+      x.shadowColor = "transparent";
       if (p.estilo === 0) {
-        x.setLineDash([8, 6])
-        x.strokeStyle = 'rgba(179, 20, 43, 0.55)'
-        x.lineWidth = 2.5
-        x.beginPath()
-        x.roundRect(-ANCHO_COL / 2 + 2, -p.alto / 2 + 2, ANCHO_COL - 4, p.alto - 4, 9)
-        x.stroke()
-        x.setLineDash([])
+        x.setLineDash([8, 6]);
+        x.strokeStyle = "rgba(179, 20, 43, 0.55)";
+        x.lineWidth = 2.5;
+        x.beginPath();
+        x.roundRect(-ANCHO_COL / 2 + 2, -p.alto / 2 + 2, ANCHO_COL - 4, p.alto - 4, 9);
+        x.stroke();
+        x.setLineDash([]);
       }
       // Pin de la nota
-      x.fillStyle = 'rgba(0, 0, 0, 0.3)'
-      x.beginPath()
-      x.arc(0, -p.alto / 2 + 18, 6, 0, Math.PI * 2)
-      x.fill()
-      x.fillStyle = 'rgba(255, 255, 255, 0.5)'
-      x.beginPath()
-      x.arc(-1.5, -p.alto / 2 + 16.5, 2, 0, Math.PI * 2)
-      x.fill()
+      x.fillStyle = "rgba(0, 0, 0, 0.3)";
+      x.beginPath();
+      x.arc(0, -p.alto / 2 + 18, 6, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = "rgba(255, 255, 255, 0.5)";
+      x.beginPath();
+      x.arc(-1.5, -p.alto / 2 + 16.5, 2, 0, Math.PI * 2);
+      x.fill();
       // Texto
-      x.textAlign = 'left'
-      x.textBaseline = 'alphabetic'
-      x.fillStyle = est.texto
-      x.font = FUENTE
-      const inicio = -p.alto / 2 + 30 + 24
+      x.textAlign = "left";
+      x.textBaseline = "alphabetic";
+      x.fillStyle = est.texto;
+      x.font = FUENTE;
+      const inicio = -p.alto / 2 + 30 + 24;
       p.lineas.forEach((linea, li) => {
-        x.fillText(linea, -ANCHO_COL / 2 + PAD_TEXTO, inicio + li * INTERLINEA)
-      })
-      x.textAlign = 'right'
-      x.fillStyle = est.nombre
-      x.font = '800 19px Nunito, system-ui, sans-serif'
-      const yNombre = p.alto / 2 - 22
-      x.fillText(p.nombre, ANCHO_COL / 2 - PAD_TEXTO, yNombre, ANCHO_TEXTO)
-      x.restore()
-    })
-    y += altoFila + GAPY
-  })
+        x.fillText(linea, -ANCHO_COL / 2 + PAD_TEXTO, inicio + li * INTERLINEA);
+      });
+      x.textAlign = "right";
+      x.fillStyle = est.nombre;
+      x.font = "800 19px Nunito, system-ui, sans-serif";
+      const yNombre = p.alto / 2 - 22;
+      x.fillText(p.nombre, ANCHO_COL / 2 - PAD_TEXTO, yNombre, ANCHO_TEXTO);
+      x.restore();
+    });
+    y += altoFila + GAPY;
+  });
 
   // Pie
-  x.textAlign = 'center'
-  x.textBaseline = 'alphabetic'
-  x.fillStyle = 'rgba(20, 82, 58, 0.7)'
-  x.font = '800 21px Nunito, system-ui, sans-serif'
-  x.fillText('Hecho con cariño  ·  AIholidays', AN / 2, AL - MARGEN - 44)
-  dibujarCopo(x, AN / 2 - 220, AL - MARGEN - 51, 15, 'rgba(20, 82, 58, 0.3)', 2.5)
-  dibujarCopo(x, AN / 2 + 220, AL - MARGEN - 51, 15, 'rgba(20, 82, 58, 0.3)', 2.5)
+  x.textAlign = "center";
+  x.textBaseline = "alphabetic";
+  x.fillStyle = "rgba(20, 82, 58, 0.7)";
+  x.font = "800 21px Nunito, system-ui, sans-serif";
+  x.fillText("Hecho con cariño  ·  AIholidays", AN / 2, AL - MARGEN - 44);
+  dibujarCopo(x, AN / 2 - 220, AL - MARGEN - 51, 15, "rgba(20, 82, 58, 0.3)", 2.5);
+  dibujarCopo(x, AN / 2 + 220, AL - MARGEN - 51, 15, "rgba(20, 82, 58, 0.3)", 2.5);
 }
 
 // ---------- Cielo animado ----------
@@ -730,7 +741,7 @@ function Cielo() {
     duracion: `${10 + (i % 7) * 1.6}s`,
     retraso: `${-((i * 1.7) % 15)}s`,
     deriva: `${(i % 2 ? 1 : -1) * (20 + (i % 5) * 10)}px`,
-  }))
+  }));
 
   const coposCerca = Array.from({ length: 16 }, (_, i) => ({
     left: `${(i * 61 + 5) % 100}%`,
@@ -738,7 +749,7 @@ function Cielo() {
     duracion: `${6 + (i % 5) * 1.1}s`,
     retraso: `${-((i * 2.3) % 11)}s`,
     deriva: `${(i % 2 ? 1 : -1) * (40 + (i % 4) * 15)}px`,
-  }))
+  }));
 
   return (
     <>
@@ -768,7 +779,7 @@ function Cielo() {
                 height: c.size,
                 animationDuration: c.duracion,
                 animationDelay: c.retraso,
-                '--drift': c.deriva,
+                "--drift": c.deriva,
               } as CSSProperties
             }
           />
@@ -784,128 +795,130 @@ function Cielo() {
                 height: c.size,
                 animationDuration: c.duracion,
                 animationDelay: c.retraso,
-                '--drift': c.deriva,
+                "--drift": c.deriva,
               } as CSSProperties
             }
           />
         ))}
       </div>
     </>
-  )
+  );
 }
 
 // ---------- Carta: sobre animado y tarjeta ----------
 
 type CartaModalProps =
-  | { modo: 'propia'; nombre: string; fiesta: Fiesta; onClose: () => void }
+  | { modo: "propia"; nombre: string; fiesta: Fiesta; onClose: () => void }
   | {
-      modo: 'ajena'
-      de: string
-      para: string
-      mensaje: string
-      fiesta: Fiesta
-      onClose: () => void
-      onOtra: () => void
-    }
+    modo: "ajena";
+    de: string;
+    para: string;
+    mensaje: string;
+    fiesta: Fiesta;
+    onClose: () => void;
+    onOtra: () => void;
+  };
 
 function CartaModal(props: CartaModalProps) {
-  const { modo, fiesta, onClose } = props
-  const lienzo = useRef<HTMLCanvasElement>(null)
-  const panel = useRef<HTMLDivElement>(null)
-  const [visible, setVisible] = useState(false)
-  const [guardando, setGuardando] = useState(false)
-  const [indice, setIndice] = useState(() => Math.floor(Math.random() * frasesDe(fiesta).length))
-  const [firma, setFirma] = useState<Firma>(firmaAleatoria)
+  const { modo, fiesta, onClose } = props;
+  const lienzo = useRef<HTMLCanvasElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [indice, setIndice] = useState(() => Math.floor(Math.random() * frasesDe(fiesta).length));
+  const [firma, setFirma] = useState<Firma>(firmaAleatoria);
 
-  const frases = frasesDe(fiesta)
-  const nombrePropia = props.modo === 'propia' ? props.nombre : ''
-  const deAjena = props.modo === 'ajena' ? props.de : ''
-  const paraAjena = props.modo === 'ajena' ? props.para : ''
-  const mensajeAjena = props.modo === 'ajena' ? props.mensaje : ''
-  const onOtra = props.modo === 'ajena' ? props.onOtra : undefined
+  const frases = frasesDe(fiesta);
+  const nombrePropia = props.modo === "propia" ? props.nombre : "";
+  const deAjena = props.modo === "ajena" ? props.de : "";
+  const paraAjena = props.modo === "ajena" ? props.para : "";
+  const mensajeAjena = props.modo === "ajena" ? props.mensaje : "";
+  const onOtra = props.modo === "ajena" ? props.onOtra : undefined;
 
   const tarjeta: Tarjeta = useMemo(() => {
-    if (modo === 'propia') {
+    if (modo === "propia") {
       return {
         para: nombrePropia,
-        de: '',
+        de: "",
         mensaje: frases[indice % frases.length],
         firma,
         fiesta,
-      }
+      };
     }
-    return { para: paraAjena, de: deAjena, mensaje: mensajeAjena, firma, fiesta }
-  }, [modo, nombrePropia, deAjena, paraAjena, mensajeAjena, frases, indice, firma, fiesta])
+    return { para: paraAjena, de: deAjena, mensaje: mensajeAjena, firma, fiesta };
+  }, [modo, nombrePropia, deAjena, paraAjena, mensajeAjena, frases, indice, firma, fiesta]);
 
   useEffect(() => {
-    let activo = true
-    const reducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const espera = new Promise<void>((listo) => setTimeout(listo, reducido ? 0 : 2050))
+    let activo = true;
+    const reducido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const espera = new Promise<void>((listo) => setTimeout(listo, reducido ? 0 : 2050));
     Promise.all([recursosListos(), espera]).then(() => {
-      if (activo) setVisible(true)
-    })
+      if (activo) setVisible(true);
+    });
     return () => {
-      activo = false
-    }
-  }, [])
+      activo = false;
+    };
+  }, []);
 
   useEffect(() => {
-    let activo = true
+    let activo = true;
     recursosListos().then(() => {
-      if (!activo || !lienzo.current) return
-      dibujarTarjeta(lienzo.current, tarjeta)
-    })
+      if (!activo || !lienzo.current) return;
+      dibujarTarjeta(lienzo.current, tarjeta);
+    });
     return () => {
-      activo = false
-    }
-  }, [tarjeta])
+      activo = false;
+    };
+  }, [tarjeta]);
 
   useEffect(() => {
-    const previo = document.activeElement as HTMLElement | null
-    const desborde = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    panel.current?.focus()
+    const previo = document.activeElement as HTMLElement | null;
+    const desborde = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    panel.current?.focus();
     const tecla = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', tecla)
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", tecla);
     return () => {
-      document.body.style.overflow = desborde
-      window.removeEventListener('keydown', tecla)
-      previo?.focus()
-    }
-  }, [onClose])
+      document.body.style.overflow = desborde;
+      window.removeEventListener("keydown", tecla);
+      previo?.focus();
+    };
+  }, [onClose]);
 
   function cambiarFrase() {
-    setIndice((i) => (i + 1) % frases.length)
-    setFirma((f) => (f === 'cariño' ? 'aprecio' : 'cariño'))
+    setIndice((i) => (i + 1) % frases.length);
+    setFirma((f) => (f === "cariño" ? "aprecio" : "cariño"));
   }
 
   function guardar() {
-    const canvas = lienzo.current
-    if (!canvas) return
-    setGuardando(true)
+    const canvas = lienzo.current;
+    if (!canvas) return;
+    setGuardando(true);
     canvas.toBlob((blob) => {
       if (blob) {
-        const url = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = url
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
         const limpiar = (texto: string) =>
           texto
             .toLowerCase()
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/^-+|-+$/g, '')
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-+|-+$/g, "");
         a.download =
-          modo === 'ajena' ? `carta-para-${limpiar(paraAjena) || 'alguien'}.png` : 'carta-navidad.png'
-        document.body.appendChild(a)
-        a.click()
-        a.remove()
-        setTimeout(() => URL.revokeObjectURL(url), 1000)
+          modo === "ajena"
+            ? `carta-para-${limpiar(paraAjena) || "alguien"}.png`
+            : "carta-navidad.png";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
-      setGuardando(false)
-    }, 'image/png')
+      setGuardando(false);
+    }, "image/png");
   }
 
   return (
@@ -915,7 +928,7 @@ function CartaModal(props: CartaModalProps) {
       aria-modal="true"
       aria-labelledby="carta-titulo"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose()
+        if (e.target === e.currentTarget) onClose();
       }}
     >
       <div ref={panel} className="carta-panel" tabIndex={-1}>
@@ -945,10 +958,37 @@ function CartaModal(props: CartaModalProps) {
                 </radialGradient>
               </defs>
               <ellipse cx="180" cy="242" rx="136" ry="13" fill="rgba(0, 0, 0, 0.28)" />
-              <rect x="20" y="74" width="320" height="162" rx="16" fill="url(#sobreCuerpo)" stroke="rgba(122, 82, 40, 0.25)" strokeWidth="1.5" />
+              <rect
+                x="20"
+                y="74"
+                width="320"
+                height="162"
+                rx="16"
+                fill="url(#sobreCuerpo)"
+                stroke="rgba(122, 82, 40, 0.25)"
+                strokeWidth="1.5"
+              />
               <g className="sobre-carta-svg">
-                <rect x="48" y="78" width="264" height="158" rx="10" fill="#fffdf7" stroke="rgba(20, 82, 58, 0.15)" strokeWidth="1.5" />
-                <rect x="62" y="90" width="236" height="134" rx="6" fill="none" stroke="rgba(179, 20, 43, 0.3)" strokeWidth="2" />
+                <rect
+                  x="48"
+                  y="78"
+                  width="264"
+                  height="158"
+                  rx="10"
+                  fill="#fffdf7"
+                  stroke="rgba(20, 82, 58, 0.15)"
+                  strokeWidth="1.5"
+                />
+                <rect
+                  x="62"
+                  y="90"
+                  width="236"
+                  height="134"
+                  rx="6"
+                  fill="none"
+                  stroke="rgba(179, 20, 43, 0.3)"
+                  strokeWidth="2"
+                />
                 <path
                   d="M80 116 H 262 M80 136 H 280 M80 156 H 250 M80 176 H 272"
                   stroke="rgba(20, 82, 58, 0.2)"
@@ -978,9 +1018,9 @@ function CartaModal(props: CartaModalProps) {
                 y="224"
                 textAnchor="middle"
                 className="sobre-para"
-                style={modo === 'ajena' && paraAjena.length > 16 ? { fontSize: 18 } : undefined}
+                style={modo === "ajena" && paraAjena.length > 16 ? { fontSize: 18 } : undefined}
               >
-                {modo === 'ajena' ? `Para ${paraAjena}` : 'Para ti'}
+                {modo === "ajena" ? `Para ${paraAjena}` : "Para ti"}
               </text>
               <path
                 className="sobre-solapa-svg"
@@ -990,33 +1030,56 @@ function CartaModal(props: CartaModalProps) {
                 strokeWidth="1.5"
               />
               <g className="sobre-sello-svg">
-                <circle cx="180" cy="184" r="21" fill="url(#sobreSello)" stroke="#b4842a" strokeWidth="2" />
-                <circle cx="180" cy="184" r="15" fill="none" stroke="rgba(125, 17, 32, 0.45)" strokeWidth="1.5" />
+                <circle
+                  cx="180"
+                  cy="184"
+                  r="21"
+                  fill="url(#sobreSello)"
+                  stroke="#b4842a"
+                  strokeWidth="2"
+                />
+                <circle
+                  cx="180"
+                  cy="184"
+                  r="15"
+                  fill="none"
+                  stroke="rgba(125, 17, 32, 0.45)"
+                  strokeWidth="1.5"
+                />
                 <path
                   d="M180 174 L 183 181 L 190 184 L 183 187 L 180 194 L 177 187 L 170 184 L 177 181 Z"
                   fill="#7d1120"
                 />
               </g>
               <g className="sobre-brillo b1">
-                <path d="M62 38 L 65 48 L 75 51 L 65 54 L 62 64 L 59 54 L 49 51 L 59 48 Z" fill="#F2C14E" />
+                <path
+                  d="M62 38 L 65 48 L 75 51 L 65 54 L 62 64 L 59 54 L 49 51 L 59 48 Z"
+                  fill="#F2C14E"
+                />
               </g>
               <g className="sobre-brillo b2">
-                <path d="M300 30 L 302 37 L 309 39 L 302 41 L 300 48 L 298 41 L 291 39 L 298 37 Z" fill="#EEF5FF" />
+                <path
+                  d="M300 30 L 302 37 L 309 39 L 302 41 L 300 48 L 298 41 L 291 39 L 298 37 Z"
+                  fill="#EEF5FF"
+                />
               </g>
               <g className="sobre-brillo b3">
-                <path d="M322 150 L 324 157 L 331 159 L 324 161 L 322 168 L 320 161 L 313 159 L 320 157 Z" fill="#F2C14E" />
+                <path
+                  d="M322 150 L 324 157 L 331 159 L 324 161 L 322 168 L 320 161 L 313 159 L 320 157 Z"
+                  fill="#F2C14E"
+                />
               </g>
             </svg>
             <p className="sobre-texto">Abriendo tu carta...</p>
           </div>
         )}
-        <div className={`carta-contenido${visible ? ' visible' : ''}`} aria-hidden={!visible}>
+        <div className={`carta-contenido${visible ? " visible" : ""}`} aria-hidden={!visible}>
           <canvas
             ref={lienzo}
             className="carta-lienzo"
             role="img"
             aria-label={
-              modo === 'ajena'
+              modo === "ajena"
                 ? `Tarjeta navideña de ${deAjena} para ${paraAjena}: ${fiesta.titulo}`
                 : `Carta navideña para ${nombrePropia}: ${fiesta.titulo}`
             }
@@ -1029,9 +1092,9 @@ function CartaModal(props: CartaModalProps) {
                 onClick={guardar}
                 disabled={guardando}
               >
-                {guardando ? 'Guardando...' : 'Descargar imagen'}
+                {guardando ? "Guardando..." : "Descargar imagen"}
               </button>
-              {modo === 'propia' ? (
+              {modo === "propia" ? (
                 <button type="button" className="boton boton-cerrar" onClick={cambiarFrase}>
                   Otra frase
                 </button>
@@ -1048,7 +1111,7 @@ function CartaModal(props: CartaModalProps) {
         </div>
       </div>
     </div>
-  )
+  );
 }
 
 // ---------- Escribir tarjeta para otra persona ----------
@@ -1059,40 +1122,40 @@ function EscribirTarjetaModal({
   onClose,
   onCrear,
 }: {
-  nombreInicial: string
-  fiesta: Fiesta
-  onClose: () => void
-  onCrear: (datos: { de: string; para: string; mensaje: string }) => void
+  nombreInicial: string;
+  fiesta: Fiesta;
+  onClose: () => void;
+  onCrear: (datos: { de: string; para: string; mensaje: string }) => void;
 }) {
-  const [de, setDe] = useState(nombreInicial)
-  const [para, setPara] = useState('')
-  const [mensaje, setMensaje] = useState(() => fraseAleatoria(fiesta))
-  const panel = useRef<HTMLDivElement>(null)
-  const frases = frasesDe(fiesta)
+  const [de, setDe] = useState(nombreInicial);
+  const [para, setPara] = useState("");
+  const [mensaje, setMensaje] = useState(() => fraseAleatoria(fiesta));
+  const panel = useRef<HTMLDivElement>(null);
+  const frases = frasesDe(fiesta);
 
   useEffect(() => {
-    const previo = document.activeElement as HTMLElement | null
-    const desborde = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    panel.current?.focus()
+    const previo = document.activeElement as HTMLElement | null;
+    const desborde = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    panel.current?.focus();
     const tecla = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', tecla)
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", tecla);
     return () => {
-      document.body.style.overflow = desborde
-      window.removeEventListener('keydown', tecla)
-      previo?.focus()
-    }
-  }, [onClose])
+      document.body.style.overflow = desborde;
+      window.removeEventListener("keydown", tecla);
+      previo?.focus();
+    };
+  }, [onClose]);
 
   function crear(e: FormEvent) {
-    e.preventDefault()
-    const limpioDe = de.trim()
-    const limpioPara = para.trim()
-    const limpioMensaje = mensaje.trim()
-    if (!limpioDe || !limpioPara || !limpioMensaje) return
-    onCrear({ de: limpioDe, para: limpioPara, mensaje: limpioMensaje })
+    e.preventDefault();
+    const limpioDe = de.trim();
+    const limpioPara = para.trim();
+    const limpioMensaje = mensaje.trim();
+    if (!limpioDe || !limpioPara || !limpioMensaje) return;
+    onCrear({ de: limpioDe, para: limpioPara, mensaje: limpioMensaje });
   }
 
   return (
@@ -1102,7 +1165,7 @@ function EscribirTarjetaModal({
       aria-modal="true"
       aria-labelledby="tarjeta-form-titulo"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose()
+        if (e.target === e.currentTarget) onClose();
       }}
     >
       <div ref={panel} className="tarjeta-form-panel" tabIndex={-1}>
@@ -1143,7 +1206,7 @@ function EscribirTarjetaModal({
                 <button
                   key={f}
                   type="button"
-                  className={`frase-chip${mensaje === f ? ' activa' : ''}`}
+                  className={`frase-chip${mensaje === f ? " activa" : ""}`}
                   aria-pressed={mensaje === f}
                   onClick={() => setMensaje(f)}
                 >
@@ -1183,135 +1246,135 @@ function EscribirTarjetaModal({
         </form>
       </div>
     </div>
-  )
+  );
 }
 
 // ---------- Mural ----------
 
 function Nota({ mensaje, clase, nueva }: { mensaje: Mensaje; clase: string; nueva: boolean }) {
   return (
-    <article className={`nota ${clase}${nueva ? ' nueva' : ''}`}>
+    <article className={`nota ${clase}${nueva ? " nueva" : ""}`}>
       <p>{mensaje.texto}</p>
       <strong>— {mensaje.nombre}</strong>
     </article>
-  )
+  );
 }
 
 function Mural({ nombre, pedirEscribir }: { nombre: string; pedirEscribir: number }) {
-  const [mensajes, setMensajes] = useState<Mensaje[]>([])
-  const [texto, setTexto] = useState('')
-  const [estado, setEstado] = useState<'cargando' | 'listo' | 'error'>('cargando')
-  const [aviso, setAviso] = useState('')
-  const [abierto, setAbierto] = useState(false)
-  const [pluma, setPluma] = useState(false)
-  const [sellando, setSellando] = useState(false)
-  const [recien, setRecien] = useState<string | null>(null)
-  const [descargando, setDescargando] = useState(false)
-  const campo = useRef<HTMLTextAreaElement>(null)
+  const [mensajes, setMensajes] = useState<Mensaje[]>([]);
+  const [texto, setTexto] = useState("");
+  const [estado, setEstado] = useState<"cargando" | "listo" | "error">("cargando");
+  const [aviso, setAviso] = useState("");
+  const [abierto, setAbierto] = useState(false);
+  const [pluma, setPluma] = useState(false);
+  const [sellando, setSellando] = useState(false);
+  const [recien, setRecien] = useState<string | null>(null);
+  const [descargando, setDescargando] = useState(false);
+  const campo = useRef<HTMLTextAreaElement>(null);
 
   const cargar = useCallback(async () => {
     try {
-      const lista = await leerMensajes()
-      setMensajes(lista)
-      setEstado('listo')
+      const lista = await leerMensajes();
+      setMensajes(lista);
+      setEstado("listo");
     } catch {
-      setEstado('error')
+      setEstado("error");
     }
-  }, [])
+  }, []);
 
   useEffect(() => {
-    const inicio = setTimeout(cargar, 0)
-    const reloj = setInterval(cargar, 15000) // revisa mensajes nuevos cada 15 s
+    const inicio = setTimeout(cargar, 0);
+    const reloj = setInterval(cargar, 15000); // revisa mensajes nuevos cada 15 s
     return () => {
-      clearTimeout(inicio)
-      clearInterval(reloj)
-    }
-  }, [cargar])
+      clearTimeout(inicio);
+      clearInterval(reloj);
+    };
+  }, [cargar]);
 
   useEffect(() => {
-    if (!pluma) return
-    const t = setTimeout(() => setPluma(false), 950)
-    return () => clearTimeout(t)
-  }, [pluma])
+    if (!pluma) return;
+    const t = setTimeout(() => setPluma(false), 950);
+    return () => clearTimeout(t);
+  }, [pluma]);
 
   useEffect(() => {
-    if (!abierto || pluma) return
-    campo.current?.focus()
-  }, [abierto, pluma])
+    if (!abierto || pluma) return;
+    campo.current?.focus();
+  }, [abierto, pluma]);
 
   useEffect(() => {
-    if (pedirEscribir === 0) return
+    if (pedirEscribir === 0) return;
     const t = setTimeout(() => {
-      setAbierto(true)
-      setAviso('')
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPluma(true)
-    }, 0)
-    return () => clearTimeout(t)
-  }, [pedirEscribir])
+      setAbierto(true);
+      setAviso("");
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) setPluma(true);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [pedirEscribir]);
 
   async function descargarMural() {
-    if (descargando || mensajes.length === 0) return
-    setDescargando(true)
-    setAviso('')
+    if (descargando || mensajes.length === 0) return;
+    setDescargando(true);
+    setAviso("");
     try {
-      await recursosListos()
-      const lienzo = document.createElement('canvas')
-      dibujarMural(lienzo, mensajes)
+      await recursosListos();
+      const lienzo = document.createElement("canvas");
+      dibujarMural(lienzo, mensajes);
       await new Promise<void>((listo) => {
         lienzo.toBlob((blob) => {
           if (blob) {
-            const url = URL.createObjectURL(blob)
-            const a = document.createElement('a')
-            a.href = url
-            a.download = 'mural-de-deseos.png'
-            document.body.appendChild(a)
-            a.click()
-            a.remove()
-            setTimeout(() => URL.revokeObjectURL(url), 1000)
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "mural-de-deseos.png";
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
           }
-          listo()
-        }, 'image/png')
-      })
+          listo();
+        }, "image/png");
+      });
     } catch {
-      setAviso('No se pudo descargar el mural, intenta otra vez')
+      setAviso("No se pudo descargar el mural, intenta otra vez");
     }
-    setDescargando(false)
+    setDescargando(false);
   }
 
   function abrir() {
-    setAviso('')
-    setAbierto(true)
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPluma(true)
+    setAviso("");
+    setAbierto(true);
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) setPluma(true);
   }
 
   function cancelar() {
-    if (sellando) return
-    setAbierto(false)
-    setPluma(false)
-    setTexto('')
-    setAviso('')
+    if (sellando) return;
+    setAbierto(false);
+    setPluma(false);
+    setTexto("");
+    setAviso("");
   }
 
   async function enviar(e: FormEvent) {
-    e.preventDefault()
-    const limpio = texto.trim()
-    if (!limpio || sellando) return
-    setSellando(true)
-    setAviso('')
-    const reducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    e.preventDefault();
+    const limpio = texto.trim();
+    if (!limpio || sellando) return;
+    setSellando(true);
+    setAviso("");
+    const reducido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     try {
       await Promise.all([
         guardarMensaje({ nombre, texto: limpio }),
         new Promise<void>((listo) => setTimeout(listo, reducido ? 0 : 1050)),
-      ])
-      await cargar()
-      setRecien(limpio)
-      setTexto('')
-      setAbierto(false)
-      setSellando(false)
+      ]);
+      await cargar();
+      setRecien(limpio);
+      setTexto("");
+      setAbierto(false);
+      setSellando(false);
     } catch {
-      setAviso('No se pudo enviar, intenta otra vez')
-      setSellando(false)
+      setAviso("No se pudo enviar, intenta otra vez");
+      setSellando(false);
     }
   }
 
@@ -1355,7 +1418,11 @@ function Mural({ nombre, pedirEscribir }: { nombre: string; pedirEscribir: numbe
         )}
 
         {abierto && (
-          <form className={`mural-compositor${sellando ? ' sellando' : ''}`} onSubmit={enviar} aria-label="Escribir un deseo">
+          <form
+            className={`mural-compositor${sellando ? " sellando" : ""}`}
+            onSubmit={enviar}
+            aria-label="Escribir un deseo"
+          >
             <div className="compositor-hoja">
               {pluma ? (
                 <div className="escritura" role="status">
@@ -1364,8 +1431,17 @@ function Mural({ nombre, pedirEscribir }: { nombre: string; pedirEscribir: numbe
                     <path className="trazo t2" d="M16 62 H 286" />
                     <path className="trazo t3" d="M16 94 H 210" />
                     <g className="pluma">
-                      <path d="M0 32 C 8 12, 26 2, 44 0 C 42 14, 34 28, 18 36 L 10 38 Z" fill="#B3142B" />
-                      <path d="M10 38 L 44 0" fill="none" stroke="#F2C14E" strokeWidth="2" strokeLinecap="round" />
+                      <path
+                        d="M0 32 C 8 12, 26 2, 44 0 C 42 14, 34 28, 18 36 L 10 38 Z"
+                        fill="#B3142B"
+                      />
+                      <path
+                        d="M10 38 L 44 0"
+                        fill="none"
+                        stroke="#F2C14E"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                      />
                       <path d="M2 30 L 0 40 L 10 38 Z" fill="#7d1120" />
                     </g>
                   </svg>
@@ -1404,7 +1480,7 @@ function Mural({ nombre, pedirEscribir }: { nombre: string; pedirEscribir: numbe
                         className="boton boton-principal"
                         disabled={sellando || !texto.trim()}
                       >
-                        {sellando ? 'Sellando...' : 'Colgar mensaje'}
+                        {sellando ? "Sellando..." : "Colgar mensaje"}
                       </button>
                     </div>
                   </div>
@@ -1424,16 +1500,16 @@ function Mural({ nombre, pedirEscribir }: { nombre: string; pedirEscribir: numbe
             {aviso}
           </p>
         )}
-        {estado === 'error' && (
+        {estado === "error" && (
           <p className="aviso" role="status">
-            No se pudo cargar el mural.{' '}
+            No se pudo cargar el mural.{" "}
             <button type="button" className="boton boton-reintentar" onClick={cargar}>
               Reintentar
             </button>
           </p>
         )}
 
-        {estado === 'listo' && mensajes.length > 0 && (
+        {estado === "listo" && mensajes.length > 0 && (
           <div className="mural-lista-cabecera">
             <span>Deseos en el mural</span>
             <span className="mural-cuenta">{mensajes.length}</span>
@@ -1441,8 +1517,8 @@ function Mural({ nombre, pedirEscribir }: { nombre: string; pedirEscribir: numbe
         )}
 
         <div className="notas">
-          {estado === 'cargando' && <p className="mural-estado">Cargando mensajes...</p>}
-          {estado === 'listo' && mensajes.length === 0 && (
+          {estado === "cargando" && <p className="mural-estado">Cargando mensajes...</p>}
+          {estado === "listo" && mensajes.length === 0 && (
             <p className="mural-estado">Todavía no hay deseos. ¡Escribe el primero!</p>
           )}
           {mensajes.map((m, i) => (
@@ -1455,7 +1531,7 @@ function Mural({ nombre, pedirEscribir }: { nombre: string; pedirEscribir: numbe
           ))}
         </div>
 
-        {estado === 'listo' && mensajes.length > 0 && (
+        {estado === "listo" && mensajes.length > 0 && (
           <div className="mural-descarga">
             <button
               type="button"
@@ -1473,7 +1549,7 @@ function Mural({ nombre, pedirEscribir }: { nombre: string; pedirEscribir: numbe
                   strokeLinejoin="round"
                 />
               </svg>
-              {descargando ? 'Creando imagen...' : 'Descargar mural en imagen'}
+              {descargando ? "Creando imagen..." : "Descargar mural en imagen"}
             </button>
             <p className="mural-descarga-texto">
               Guarda todos los deseos del mural en una sola imagen bonita.
@@ -1482,54 +1558,54 @@ function Mural({ nombre, pedirEscribir }: { nombre: string; pedirEscribir: numbe
         )}
       </div>
     </div>
-  )
+  );
 }
 
 // ---------- Chat navideño ----------
 
-type Personaje = 'santa' | 'jesus' | 'reze' | 'catherine' | 'cien' | 'tayama'
-type ChatMensaje = { id: number; de: 'user' | 'bot'; texto: string }
+type Personaje = "santa" | "jesus" | "reze" | "catherine" | "cien" | "tayama";
+type ChatMensaje = { id: number; de: "user" | "bot"; texto: string };
 type PersonajeConfig = {
-  nombre: string
-  corto: string
-  etiqueta: string
-  imagen: string
-  saludo: (nombre: string) => string
-  sistema: (nombre: string) => string
-}
+  nombre: string;
+  corto: string;
+  etiqueta: string;
+  imagen: string;
+  saludo: (nombre: string) => string;
+  sistema: (nombre: string) => string;
+};
 
-const MAX_CHAT = 300
+const MAX_CHAT = 300;
 
 // Personajes sorpresa: solo aparecen si el nombre coincide (sin importar mayúsculas ni tildes).
 const EASTER_EGGS: Record<string, Personaje[]> = {
-  paulo: ['reze', 'tayama'],
-  wilson: ['catherine'],
-  jesus: ['cien'],
-}
+  paulo: ["reze", "tayama"],
+  wilson: ["catherine"],
+  jesus: ["cien"],
+};
 
 function normalizarNombre(valor: string): string {
   return valor
     .trim()
     .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
 }
 
 function personajesPara(nombre: string): Personaje[] {
-  const extras = EASTER_EGGS[normalizarNombre(nombre)] ?? []
-  return ['santa', 'jesus', ...extras]
+  const extras = EASTER_EGGS[normalizarNombre(nombre)] ?? [];
+  return ["santa", "jesus", ...extras];
 }
 
 function sistemaDesdeMd(plantilla: string, nombre: string): string {
-  return plantilla.replaceAll('{{nombre}}', nombre)
+  return plantilla.replaceAll("{{nombre}}", nombre);
 }
 
 const PERSONAJES: Record<Personaje, PersonajeConfig> = {
   santa: {
-    nombre: 'Santa Claus',
-    corto: 'Santa',
-    etiqueta: 'Taller del Polo Norte',
-    imagen: '/avatar-santa.jpg',
+    nombre: "Santa Claus",
+    corto: "Santa",
+    etiqueta: "Taller del Polo Norte",
+    imagen: import.meta.env.BASE_URL + "avatar-santa.jpg",
     saludo: (nombre) => `¡Ho, ho, ho, ${nombre}! Soy Santa Claus. ¿Qué deseas esta Navidad?`,
     sistema: (nombre) =>
       `Eres Santa Claus (Papá Noel) en la web navideña AIholidays. Hablas español con alegría, calidez y humor suave. ` +
@@ -1538,11 +1614,12 @@ const PERSONAJES: Record<Personaje, PersonajeConfig> = {
       `y no des consejos médicos, legales ni financieros. Si el tema no es navideño, responde con amabilidad y vuelve a la Navidad.`,
   },
   jesus: {
-    nombre: 'Jesús',
-    corto: 'Jesús',
-    etiqueta: 'Belén · Noche de paz',
-    imagen: '/avatar-jesus.jpg',
-    saludo: (nombre) => `La paz sea contigo, ${nombre}. Soy Jesús. ¿Qué llevas en el corazón esta noche?`,
+    nombre: "Jesús",
+    corto: "Jesús",
+    etiqueta: "Belén · Noche de paz",
+    imagen: import.meta.env.BASE_URL + "avatar-jesus.jpg",
+    saludo: (nombre) =>
+      `La paz sea contigo, ${nombre}. Soy Jesús. ¿Qué llevas en el corazón esta noche?`,
     sistema: (nombre) =>
       `Eres Jesús de Nazaret en la web navideña AIholidays y hablas desde el pesebre de Belén en la noche de tu nacimiento. ` +
       `El usuario se llama ${nombre}. Hablas español con ternura, humildad y esperanza. Responde siempre en 2 o 3 frases cortas, sin emojis y sin listas. ` +
@@ -1550,154 +1627,156 @@ const PERSONAJES: Record<Personaje, PersonajeConfig> = {
       `No des consejos médicos, legales ni financieros. Si surge un tema delicado o de riesgo, responde con compasión y sugiere hablar con una persona de confianza.`,
   },
   reze: {
-    nombre: 'Reze',
-    corto: 'Reze',
-    etiqueta: 'Chainsaw Man · Tsundere',
-    imagen: '/avatar-reze.jpg',
+    nombre: "Reze",
+    corto: "Reze",
+    etiqueta: "Chainsaw Man · Tsundere",
+    imagen: import.meta.env.BASE_URL + "avatar-reze.jpg",
     saludo: (nombre) =>
       `¿Otra vez tú, ${nombre}? No es como si te estuviera esperando... Pero ya que estás aquí, ayúdame a colgar las luces del árbol.`,
     sistema: (nombre) => sistemaDesdeMd(rezePrompt, nombre),
   },
   catherine: {
-    nombre: 'Catherine',
-    corto: 'Catherine',
-    etiqueta: 'Estudiante UNSA · Fría y directa',
-    imagen: '/avatar-catherine.jpg',
+    nombre: "Catherine",
+    corto: "Catherine",
+    etiqueta: "Estudiante UNSA · Fría y directa",
+    imagen: import.meta.env.BASE_URL + "avatar-catherine.jpg",
     saludo: (nombre) =>
       `${nombre}. Llegas justo a tiempo. Tengo una observación que quizá te interese... si te quedas a escucharla.`,
     sistema: (nombre) => sistemaDesdeMd(catherinePrompt, nombre),
   },
   cien: {
-    nombre: '100 Girlfriends',
-    corto: '100 novias',
-    etiqueta: '100 Kanojo · Navidad',
-    imagen: '/avatar-novias.jpg',
+    nombre: "100 Girlfriends",
+    corto: "100 novias",
+    etiqueta: "100 Kanojo · Navidad",
+    imagen: import.meta.env.BASE_URL + "avatar-novias.jpg",
     saludo: (nombre) =>
       `¡${nombre}! Las cien novias de la Navidad te estábamos esperando. La tímida se esconde detrás del árbol y la glotona ya abrió las galletas... pero todas queremos abrazarte.`,
     sistema: (nombre) => sistemaDesdeMd(cienNoviasPrompt, nombre),
   },
   tayama: {
-    nombre: 'Tayama',
-    corto: 'Tayama',
-    etiqueta: 'Smoking Behind the Supermarket · Tsundere',
-    imagen: '/avatar-tayama.jpg',
+    nombre: "Tayama",
+    corto: "Tayama",
+    etiqueta: "Smoking Behind the Supermarket · Tsundere",
+    imagen: import.meta.env.BASE_URL + "avatar-tayama.jpg",
     saludo: (nombre) =>
       `Vaya, vaya... así que eres ${nombre}. No te quedes ahí mirando el escaparate y ayúdame a bajar las luces del árbol de la trastienda. No porque necesite compañía, ¿eh?`,
     sistema: (nombre) => sistemaDesdeMd(tayamaPrompt, nombre),
   },
-}
+};
 
 async function pedirRespuesta(
   personaje: Personaje,
   nombre: string,
   historial: ChatMensaje[],
 ): Promise<string> {
-  const cfg = PERSONAJES[personaje]
+  const cfg = PERSONAJES[personaje];
   const cuerpo = {
     systemInstruction: { parts: [{ text: cfg.sistema(nombre) }] },
     contents: historial.slice(-16).map((m) => ({
-      role: m.de === 'user' ? 'user' : 'model',
+      role: m.de === "user" ? "user" : "model",
       parts: [{ text: m.texto }],
     })),
     generationConfig: { temperature: 0.9, maxOutputTokens: 300 },
-  }
-  const sinConexion = 'No se pudo conectar con el chat. Intenta otra vez.'
+  };
+  const sinConexion = "No se pudo conectar con el chat. Intenta otra vez.";
 
   try {
     const r = await fetch(`${BACKEND_URL}/gemini`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ body: cuerpo }),
-    })
-    const data = (await r.json().catch(() => null)) as { texto?: string; error?: string }
+    });
+    const data = (await r.json().catch(() => null)) as { texto?: string; error?: string };
     if (!r.ok) {
-      throw new Error(data?.error || sinConexion)
+      throw new Error(data?.error || sinConexion);
     }
-    if (!data?.texto) throw new Error('El chat no respondió esta vez. Intenta de nuevo.')
-    return data.texto
+    if (!data?.texto) throw new Error("El chat no respondió esta vez. Intenta de nuevo.");
+    return data.texto;
   } catch (e) {
-    throw new Error(e instanceof Error ? e.message : sinConexion)
+    throw new Error(e instanceof Error ? e.message : sinConexion);
   }
 }
 
 function Chat({ nombre }: { nombre: string }) {
-  const [abierto, setAbierto] = useState(false)
-  const [personaje, setPersonaje] = useState<Personaje>('santa')
+  const [abierto, setAbierto] = useState(false);
+  const [personaje, setPersonaje] = useState<Personaje>("santa");
   const [chats, setChats] = useState<Record<Personaje, ChatMensaje[]>>(() => {
-    const inicial = {} as Record<Personaje, ChatMensaje[]>
+    const inicial = {} as Record<Personaje, ChatMensaje[]>;
     for (const p of Object.keys(PERSONAJES) as Personaje[]) {
-      inicial[p] = [{ id: 0, de: 'bot', texto: PERSONAJES[p].saludo(nombre) }]
+      inicial[p] = [{ id: 0, de: "bot", texto: PERSONAJES[p].saludo(nombre) }];
     }
-    return inicial
-  })
-  const [texto, setTexto] = useState('')
-  const [enviando, setEnviando] = useState(false)
-  const [aviso, setAviso] = useState('')
-  const siguienteId = useRef(1)
-  const listaRef = useRef<HTMLDivElement>(null)
-  const campoRef = useRef<HTMLInputElement>(null)
+    return inicial;
+  });
+  const [texto, setTexto] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [aviso, setAviso] = useState("");
+  const siguienteId = useRef(1);
+  const listaRef = useRef<HTMLDivElement>(null);
+  const campoRef = useRef<HTMLInputElement>(null);
 
-  const disponibles = useMemo(() => personajesPara(nombre), [nombre])
-  const cfg = PERSONAJES[personaje]
-  const mensajes = chats[personaje]
+  const disponibles = useMemo(() => personajesPara(nombre), [nombre]);
+  const cfg = PERSONAJES[personaje];
+  const mensajes = chats[personaje];
 
   useEffect(() => {
-    if (!abierto) return
-    const foco = setTimeout(() => campoRef.current?.focus(), 80)
+    if (!abierto) return;
+    const foco = setTimeout(() => campoRef.current?.focus(), 80);
     const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setAbierto(false)
-    }
-    window.addEventListener('keydown', esc)
+      if (e.key === "Escape") setAbierto(false);
+    };
+    window.addEventListener("keydown", esc);
     return () => {
-      clearTimeout(foco)
-      window.removeEventListener('keydown', esc)
-    }
-  }, [abierto])
+      clearTimeout(foco);
+      window.removeEventListener("keydown", esc);
+    };
+  }, [abierto]);
 
   useEffect(() => {
-    if (!abierto) return
-    const lista = listaRef.current
-    if (lista) lista.scrollTop = lista.scrollHeight
-  }, [abierto, chats, personaje, enviando])
+    if (!abierto) return;
+    const lista = listaRef.current;
+    if (lista) lista.scrollTop = lista.scrollHeight;
+  }, [abierto, chats, personaje, enviando]);
 
   function alternar() {
-    setAbierto((v) => !v)
-    setAviso('')
+    setAbierto((v) => !v);
+    setAviso("");
   }
 
   function cambiarPersonaje(p: Personaje) {
-    if (enviando || p === personaje) return
-    setPersonaje(p)
-    setAviso('')
+    if (enviando || p === personaje) return;
+    setPersonaje(p);
+    setAviso("");
   }
 
   async function enviar(e: FormEvent) {
-    e.preventDefault()
-    const limpio = texto.trim()
-    if (!limpio || enviando) return
-    const actual = personaje
+    e.preventDefault();
+    const limpio = texto.trim();
+    if (!limpio || enviando) return;
+    const actual = personaje;
     const conUsuario: ChatMensaje[] = [
       ...chats[actual],
-      { id: siguienteId.current++, de: 'user', texto: limpio },
-    ]
-    setChats((previo) => ({ ...previo, [actual]: conUsuario }))
-    setTexto('')
-    setAviso('')
-    setEnviando(true)
+      { id: siguienteId.current++, de: "user", texto: limpio },
+    ];
+    setChats((previo) => ({ ...previo, [actual]: conUsuario }));
+    setTexto("");
+    setAviso("");
+    setEnviando(true);
     try {
-      const respuesta = await pedirRespuesta(actual, nombre, conUsuario)
+      const respuesta = await pedirRespuesta(actual, nombre, conUsuario);
       setChats((previo) => ({
         ...previo,
-        [actual]: [...previo[actual], { id: siguienteId.current++, de: 'bot', texto: respuesta }],
-      }))
+        [actual]: [...previo[actual], { id: siguienteId.current++, de: "bot", texto: respuesta }],
+      }));
     } catch (err) {
-      setAviso(err instanceof Error ? err.message : 'No se pudo conectar con el chat. Intenta otra vez.')
+      setAviso(
+        err instanceof Error ? err.message : "No se pudo conectar con el chat. Intenta otra vez.",
+      );
     }
-    setEnviando(false)
+    setEnviando(false);
   }
 
   return (
-    <div className={`chat${abierto ? ' abierto' : ''}`} data-personaje={personaje}>
+    <div className={`chat${abierto ? " abierto" : ""}`} data-personaje={personaje}>
       <section
         id="chat-panel"
         className="chat-panel"
@@ -1746,7 +1825,12 @@ function Chat({ nombre }: { nombre: string }) {
               disabled={enviando}
               onClick={() => cambiarPersonaje(p)}
             >
-              <img className="chat-ficha-avatar" src={PERSONAJES[p].imagen} alt="" aria-hidden="true" />
+              <img
+                className="chat-ficha-avatar"
+                src={PERSONAJES[p].imagen}
+                alt=""
+                aria-hidden="true"
+              />
               <span className="chat-ficha-texto">{PERSONAJES[p].corto}</span>
             </button>
           ))}
@@ -1754,7 +1838,7 @@ function Chat({ nombre }: { nombre: string }) {
 
         <div className="chat-mensajes" ref={listaRef} aria-live="polite">
           {mensajes.map((m) => (
-            <p key={m.id} className={`chat-mensaje ${m.de === 'user' ? 'es-usuario' : 'es-bot'}`}>
+            <p key={m.id} className={`chat-mensaje ${m.de === "user" ? "es-usuario" : "es-bot"}`}>
               {m.texto}
             </p>
           ))}
@@ -1808,7 +1892,7 @@ function Chat({ nombre }: { nombre: string }) {
         className="chat-boton"
         aria-expanded={abierto}
         aria-controls="chat-panel"
-        aria-label={abierto ? 'Cerrar chat' : `Hablar con ${cfg.nombre}`}
+        aria-label={abierto ? "Cerrar chat" : `Hablar con ${cfg.nombre}`}
         onClick={alternar}
       >
         {abierto ? (
@@ -1824,112 +1908,112 @@ function Chat({ nombre }: { nombre: string }) {
         ) : (
           <img className="chat-boton-avatar" src={cfg.imagen} alt="" aria-hidden="true" />
         )}
-        <span className="chat-boton-texto">{abierto ? 'Cerrar' : `Habla con ${cfg.corto}`}</span>
+        <span className="chat-boton-texto">{abierto ? "Cerrar" : `Habla con ${cfg.corto}`}</span>
       </button>
     </div>
-  )
+  );
 }
 
 // ---------- App ----------
 
 type CartaEstado =
-  | { modo: 'propia' }
-  | { modo: 'ajena'; de: string; para: string; mensaje: string }
+  | { modo: "propia" }
+  | { modo: "ajena"; de: string; para: string; mensaje: string };
 
 export default function App() {
-  const [entrada, setEntrada] = useState('')
-  const [nombre, setNombre] = useState('')
-  const [pantalla, setPantalla] = useState<Pantalla>('inicio')
-  const [fondo, setFondo] = useState<Fondo>('saludo')
-  const [carta, setCarta] = useState<CartaEstado | null>(null)
-  const [formTarjeta, setFormTarjeta] = useState(false)
-  const [pedirEscribir, setPedirEscribir] = useState(0)
-  const fiesta = useMemo(() => fiestaActual(), [])
-  const enMural = fondo !== 'saludo'
-  const cerrarCarta = useCallback(() => setCarta(null), [])
-  const cerrarForm = useCallback(() => setFormTarjeta(false), [])
-  const abrirPropia = useCallback(() => setCarta({ modo: 'propia' }), [])
+  const [entrada, setEntrada] = useState("");
+  const [nombre, setNombre] = useState("");
+  const [pantalla, setPantalla] = useState<Pantalla>("inicio");
+  const [fondo, setFondo] = useState<Fondo>("saludo");
+  const [carta, setCarta] = useState<CartaEstado | null>(null);
+  const [formTarjeta, setFormTarjeta] = useState(false);
+  const [pedirEscribir, setPedirEscribir] = useState(0);
+  const fiesta = useMemo(() => fiestaActual(), []);
+  const enMural = fondo !== "saludo";
+  const cerrarCarta = useCallback(() => setCarta(null), []);
+  const cerrarForm = useCallback(() => setFormTarjeta(false), []);
+  const abrirPropia = useCallback(() => setCarta({ modo: "propia" }), []);
 
   useEffect(() => {
-    if (pantalla !== 'saludo') return
+    if (pantalla !== "saludo") return;
     const revisar = () => {
-      const vh = window.innerHeight
-      const mural = document.getElementById('mural')
-      const pesebre = document.getElementById('pesebre')
-      const estrella = document.getElementById('estrella')
-      const cabana = document.getElementById('cabana')
-      const trineo = document.getElementById('trineo')
-      if (!mural) return
+      const vh = window.innerHeight;
+      const mural = document.getElementById("mural");
+      const pesebre = document.getElementById("pesebre");
+      const estrella = document.getElementById("estrella");
+      const cabana = document.getElementById("cabana");
+      const trineo = document.getElementById("trineo");
+      if (!mural) return;
       const nuevo: Fondo =
         trineo && trineo.getBoundingClientRect().top < vh * 0.55
-          ? 'trineo'
+          ? "trineo"
           : cabana && cabana.getBoundingClientRect().top < vh * 0.55
-            ? 'cabana'
+            ? "cabana"
             : estrella && estrella.getBoundingClientRect().top < vh * 0.55
-              ? 'estrella'
+              ? "estrella"
               : pesebre && pesebre.getBoundingClientRect().top < vh * 0.55
-                ? 'pesebre'
+                ? "pesebre"
                 : mural.getBoundingClientRect().top < vh * 0.7
-                  ? 'mural'
-                  : 'saludo'
-      setFondo((previo) => (previo === nuevo ? previo : nuevo))
-    }
-    const inicio = setTimeout(revisar, 0)
-    window.addEventListener('scroll', revisar, { passive: true })
-    window.addEventListener('resize', revisar)
+                  ? "mural"
+                  : "saludo";
+      setFondo((previo) => (previo === nuevo ? previo : nuevo));
+    };
+    const inicio = setTimeout(revisar, 0);
+    window.addEventListener("scroll", revisar, { passive: true });
+    window.addEventListener("resize", revisar);
     return () => {
-      clearTimeout(inicio)
-      window.removeEventListener('scroll', revisar)
-      window.removeEventListener('resize', revisar)
-    }
-  }, [pantalla])
+      clearTimeout(inicio);
+      window.removeEventListener("scroll", revisar);
+      window.removeEventListener("resize", revisar);
+    };
+  }, [pantalla]);
 
   function entrar(e: FormEvent) {
-    e.preventDefault()
-    const limpio = entrada.trim()
-    if (!limpio) return
-    setNombre(limpio)
-    setPantalla('saludo')
-    setFondo('saludo')
-    window.scrollTo({ top: 0 })
+    e.preventDefault();
+    const limpio = entrada.trim();
+    if (!limpio) return;
+    setNombre(limpio);
+    setPantalla("saludo");
+    setFondo("saludo");
+    window.scrollTo({ top: 0 });
   }
 
   function irAlMural() {
-    const el = document.getElementById('mural')
-    if (!el) return
-    const suave = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    el.scrollIntoView({ behavior: suave ? 'smooth' : 'auto', block: 'start' })
+    const el = document.getElementById("mural");
+    if (!el) return;
+    const suave = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: suave ? "smooth" : "auto", block: "start" });
   }
 
   function volverArriba() {
-    const suave = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    window.scrollTo({ top: 0, behavior: suave ? 'smooth' : 'auto' })
+    const suave = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: suave ? "smooth" : "auto" });
   }
 
   function escribirDesdeAbajo() {
-    irAlMural()
-    setPedirEscribir((n) => n + 1)
+    irAlMural();
+    setPedirEscribir((n) => n + 1);
   }
 
   function crearTarjeta(datos: { de: string; para: string; mensaje: string }) {
-    setFormTarjeta(false)
-    setCarta({ modo: 'ajena', ...datos })
+    setFormTarjeta(false);
+    setCarta({ modo: "ajena", ...datos });
   }
 
   function escribirOtraTarjeta() {
-    setCarta(null)
-    setFormTarjeta(true)
+    setCarta(null);
+    setFormTarjeta(true);
   }
 
   return (
     <>
       <style>{CSS}</style>
       <Cielo />
-      <main className={`escena escena-${pantalla}${enMural ? ' en-mural' : ''} bg-${fondo}`}>
+      <main className={`escena escena-${pantalla}${enMural ? " en-mural" : ""} bg-${fondo}`}>
         <div className="fondo fondo-noche" aria-hidden="true" />
-        {pantalla === 'saludo' && <div className="fondo fondo-hero" aria-hidden="true" />}
+        {pantalla === "saludo" && <div className="fondo fondo-hero" aria-hidden="true" />}
         <div className="fondo fondo-mural" aria-hidden="true" />
-        {pantalla === 'saludo' && (
+        {pantalla === "saludo" && (
           <>
             <div className="fondo fondo-pesebre" aria-hidden="true" />
             <div className="fondo fondo-estrella" aria-hidden="true" />
@@ -1938,7 +2022,7 @@ export default function App() {
           </>
         )}
 
-        {pantalla === 'inicio' && (
+        {pantalla === "inicio" && (
           <section className="pantalla-inicio" aria-labelledby="titulo-inicio">
             <div className="inicio-fondo" aria-hidden="true" />
             <div className="inicio-contenido">
@@ -1966,14 +2050,12 @@ export default function App() {
                   Entrar
                 </button>
               </form>
-              <p className="inicio-especial">
-                Si recibiste esto eres alguien especial para mí :v
-              </p>
+              <p className="inicio-especial">Si recibiste esto eres alguien especial para mí :v</p>
             </div>
           </section>
         )}
 
-        {pantalla === 'saludo' && (
+        {pantalla === "saludo" && (
           <>
             <section className="hero" aria-labelledby="titulo-saludo">
               <div className="hero-centro">
@@ -1998,12 +2080,22 @@ export default function App() {
                 <button type="button" className="boton boton-principal" onClick={abrirPropia}>
                   Descargar tarjeta
                 </button>
-                <button type="button" className="boton boton-secundario" onClick={() => setFormTarjeta(true)}>
+                <button
+                  type="button"
+                  className="boton boton-secundario"
+                  onClick={() => setFormTarjeta(true)}
+                >
                   Escribir tarjeta a alguien más
                 </button>
                 <button type="button" className="boton boton-secundario" onClick={irAlMural}>
                   Ver el mural
-                  <svg className="icono-baja" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                  <svg
+                    className="icono-baja"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 16 16"
+                    aria-hidden="true"
+                  >
                     <path
                       d="M3 6l5 5 5-5"
                       fill="none"
@@ -2036,18 +2128,26 @@ export default function App() {
               <Mural nombre={nombre} pedirEscribir={pedirEscribir} />
             </section>
 
-            <section id="pesebre" className="extra-seccion extra-pesebre" aria-labelledby="titulo-pesebre">
+            <section
+              id="pesebre"
+              className="extra-seccion extra-pesebre"
+              aria-labelledby="titulo-pesebre"
+            >
               <div className="extra-contenido">
                 <p className="extra-etiqueta">Belén · Noche de paz</p>
                 <h2 id="titulo-pesebre" className="titulo-mountains extra-titulo">
                   Ha nacido el Niño Jesús
                 </h2>
                 <p className="extra-texto">
-                  En un pesebre sencillo nació la luz del mundo. Que esta noche tu corazón se llene de
-                  paz, de ternura y de esperanza.
+                  En un pesebre sencillo nació la luz del mundo. Que esta noche tu corazón se llene
+                  de paz, de ternura y de esperanza.
                 </p>
                 <div className="extra-acciones">
-                  <button type="button" className="boton boton-principal" onClick={escribirDesdeAbajo}>
+                  <button
+                    type="button"
+                    className="boton boton-principal"
+                    onClick={escribirDesdeAbajo}
+                  >
                     Escribir mi deseo
                   </button>
                   <button
@@ -2061,15 +2161,19 @@ export default function App() {
               </div>
             </section>
 
-            <section id="estrella" className="extra-seccion extra-estrella" aria-labelledby="titulo-estrella">
+            <section
+              id="estrella"
+              className="extra-seccion extra-estrella"
+              aria-labelledby="titulo-estrella"
+            >
               <div className="extra-contenido">
                 <p className="extra-etiqueta">La estrella de Belén</p>
                 <h2 id="titulo-estrella" className="titulo-mountains extra-titulo">
                   Una estrella que guía
                 </h2>
                 <p className="extra-texto">
-                  Los magos y los pastores caminaron hacia Belén siguiendo su luz. Que nunca te falte
-                  una estrella que te guíe a casa.
+                  Los magos y los pastores caminaron hacia Belén siguiendo su luz. Que nunca te
+                  falte una estrella que te guíe a casa.
                 </p>
                 <div className="extra-acciones">
                   <button type="button" className="boton boton-principal" onClick={abrirPropia}>
@@ -2086,18 +2190,26 @@ export default function App() {
               </div>
             </section>
 
-            <section id="cabana" className="extra-seccion extra-cabana" aria-labelledby="titulo-cabana">
+            <section
+              id="cabana"
+              className="extra-seccion extra-cabana"
+              aria-labelledby="titulo-cabana"
+            >
               <div className="extra-contenido">
                 <p className="extra-etiqueta">Un deseo para tu casa</p>
                 <h2 id="titulo-cabana" className="titulo-mountains extra-titulo">
                   Que nunca falte luz
                 </h2>
                 <p className="extra-texto">
-                  Que tu casa se llene de risas, de abrazos y de noches tranquilas. Los buenos deseos
-                  viajan lejos y calientan el invierno.
+                  Que tu casa se llene de risas, de abrazos y de noches tranquilas. Los buenos
+                  deseos viajan lejos y calientan el invierno.
                 </p>
                 <div className="extra-acciones">
-                  <button type="button" className="boton boton-principal" onClick={escribirDesdeAbajo}>
+                  <button
+                    type="button"
+                    className="boton boton-principal"
+                    onClick={escribirDesdeAbajo}
+                  >
                     Escribir mi deseo
                   </button>
                   <button
@@ -2111,7 +2223,11 @@ export default function App() {
               </div>
             </section>
 
-            <section id="trineo" className="extra-seccion extra-trineo" aria-labelledby="titulo-trineo">
+            <section
+              id="trineo"
+              className="extra-seccion extra-trineo"
+              aria-labelledby="titulo-trineo"
+            >
               <div className="extra-contenido">
                 <p className="extra-etiqueta">Hasta pronto</p>
                 <h2 id="titulo-trineo" className="titulo-mountains extra-titulo">
@@ -2134,7 +2250,7 @@ export default function App() {
           </>
         )}
       </main>
-      {pantalla === 'saludo' && <Chat nombre={nombre} />}
+      {pantalla === "saludo" && <Chat nombre={nombre} />}
       {formTarjeta && (
         <EscribirTarjetaModal
           nombreInicial={nombre}
@@ -2143,10 +2259,10 @@ export default function App() {
           onCrear={crearTarjeta}
         />
       )}
-      {carta && carta.modo === 'propia' && (
+      {carta && carta.modo === "propia" && (
         <CartaModal modo="propia" nombre={nombre} fiesta={fiesta} onClose={cerrarCarta} />
       )}
-      {carta && carta.modo === 'ajena' && (
+      {carta && carta.modo === "ajena" && (
         <CartaModal
           modo="ajena"
           de={carta.de}
@@ -2158,7 +2274,7 @@ export default function App() {
         />
       )}
     </>
-  )
+  );
 }
 
 // ---------- Estilos ----------
@@ -2207,7 +2323,7 @@ button { font: inherit; }
     linear-gradient(180deg, #060f24 0%, var(--noche) 32%, #16305a 70%, var(--horizonte) 100%);
 }
 .fondo-hero {
-  background: #0b1b3a url('/fondo-saludo.jpg') center bottom / cover no-repeat;
+  background: #0b1b3a url('${import.meta.env.BASE_URL}fondo-saludo.jpg') center bottom / cover no-repeat;
   transition: opacity 1.4s var(--ease);
   transform-origin: center center;
   animation: derivaFondo 42s ease-in-out infinite alternate;
@@ -2222,7 +2338,7 @@ button { font: inherit; }
 }
 .en-mural .fondo-hero { opacity: 0; }
 .fondo-mural {
-  background: #081b18 url('/fondo-mural.jpg') center 72% / cover no-repeat;
+  background: #081b18 url('${import.meta.env.BASE_URL}fondo-mural.jpg') center 72% / cover no-repeat;
   opacity: 0;
   transition: opacity 1.4s var(--ease);
   transform-origin: center center;
@@ -2246,16 +2362,16 @@ button { font: inherit; }
   transform-origin: center center;
   animation: derivaFondo 54s ease-in-out infinite alternate;
 }
-.fondo-cabana { background: #081a2c url('/fondo-cabana.jpg') center bottom / cover no-repeat; }
+.fondo-cabana { background: #081a2c url('${import.meta.env.BASE_URL}fondo-cabana.jpg') center bottom / cover no-repeat; }
 .fondo-trineo {
-  background: #081a2c url('/fondo-trineo.jpg') center 30% / cover no-repeat;
+  background: #081a2c url('${import.meta.env.BASE_URL}fondo-trineo.jpg') center 30% / cover no-repeat;
   animation-direction: alternate-reverse;
 }
 .fondo-pesebre {
-  background: #081a2c url('/fondo-pesebre.jpg') center 46% / cover no-repeat;
+  background: #081a2c url('${import.meta.env.BASE_URL}fondo-pesebre.jpg') center 46% / cover no-repeat;
   animation-direction: alternate-reverse;
 }
-.fondo-estrella { background: #061224 url('/fondo-estrella.jpg') center 36% / cover no-repeat; }
+.fondo-estrella { background: #061224 url('${import.meta.env.BASE_URL}fondo-estrella.jpg') center 36% / cover no-repeat; }
 .fondo-cabana::after,
 .fondo-trineo::after,
 .fondo-pesebre::after,
@@ -2295,7 +2411,7 @@ button { font: inherit; }
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: #0b1b3a url('/fondo-inicio.jpg') center bottom / auto 94% no-repeat;
+  background: #0b1b3a url('${import.meta.env.BASE_URL}fondo-inicio.jpg') center bottom / auto 94% no-repeat;
   animation: respirarFondo 34s var(--ease) infinite alternate;
   transform-origin: center bottom;
 }
@@ -3705,4 +3821,4 @@ button { font: inherit; }
   .compositor-hoja, .escritura, .trazo, .pluma, .compositor-sello { animation: none; }
   .mural-compositor.sellando .compositor-hoja { opacity: 1; transform: none; }
 }
-`
+`;
