@@ -25,12 +25,12 @@ else:
 app = FastAPI(title="AIholidays Gemini Proxy")
 
 # CORS para desarrollo local y producción
-origins = os.getenv("CORS_ORIGINS", "*").split(",")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
-    allow_credentials=True,
-    allow_methods=["*"],
+    allow_origins=[
+        "https://pauquen.github.io",
+    ],
+    allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -52,7 +52,10 @@ async def gemini(req: ChatRequest):
             async with httpx.AsyncClient(timeout=30.0) as client:
                 r = await client.post(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent",
-                    headers={"Content-Type": "application/json", "x-goog-api-key": GEMINI_KEY},
+                    headers={
+                        "Content-Type": "application/json",
+                        "x-goog-api-key": GEMINI_KEY,
+                    },
                     json=req.body,
                 )
         except Exception:
@@ -66,12 +69,17 @@ async def gemini(req: ChatRequest):
             detalle = ""
             if isinstance(data, dict):
                 detalle = str(data.get("error", {}))
-            raise HTTPException(status_code=r.status_code, detail=detalle or sin_conexion)
+            raise HTTPException(
+                status_code=r.status_code, detail=detalle or sin_conexion
+            )
 
         partes = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
         texto = "".join(p.get("text", "") for p in partes).strip()
         if not texto:
-            raise HTTPException(status_code=500, detail="El chat no respondió esta vez. Intenta de nuevo.")
+            raise HTTPException(
+                status_code=500,
+                detail="El chat no respondió esta vez. Intenta de nuevo.",
+            )
         return {"texto": texto}
 
     raise HTTPException(status_code=502, detail=sin_conexion)
